@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { Text, View } from 'react-native';
+import { IT } from '../data/catalog';
 import { chainByKey } from '../data/chains';
 import { clipTargetFor } from '../lib/clip';
 import { useNav } from '../lib/nav';
@@ -43,6 +44,8 @@ export function Home() {
   const people = st.adults + st.kids;
   const order = r.rt.order.map((id) => storeById(state.stores, id)!).filter(Boolean);
   const clipStores = order.filter((s) => clipTargetFor(s.chain));
+  const sales = r.lines.filter((l) => !l.have && l.pr.sale != null).sort((a, b) => (b.pr.sale! - b.pr.p) * b.pk - (a.pr.sale! - a.pr.p) * a.pk);
+  const saleSave = sales.reduce((a, l) => a + (l.pr.sale! - l.pr.p) * l.pk, 0);
 
   return (
     <Screen sub={where}>
@@ -135,17 +138,30 @@ export function Home() {
 
       {clipStores.length > 0 && (
         <Card style={{ backgroundColor: C.gl }}>
-          <Text style={{ fontWeight: '800', fontSize: 16, color: C.g }}>Coupons for your list</Text>
-          <Note style={{ marginTop: 4, fontSize: 13, color: '#2a4a36' }}>
-            Open each store's coupon page with your list on top, and clip the ones that match.
-          </Note>
+          <Text style={{ fontWeight: '800', fontSize: 16, color: C.g }}>Deals and coupons for your list</Text>
+          {sales.length > 0 ? (
+            <View style={{ marginTop: 6 }}>
+              {sales.slice(0, 5).map((l) => (
+                <Text key={l.sid + l.iid} style={{ fontSize: 13.5, lineHeight: 20, color: '#2a4a36' }}>
+                  {IT[l.iid]?.n}: {money(l.pr.p)} at {storeById(state.stores, l.sid)?.name}, usually {money(l.pr.sale!)}
+                </Text>
+              ))}
+              <Note style={{ marginTop: 4, fontSize: 12.5, color: '#2a4a36' }}>
+                {sales.length} item{sales.length === 1 ? '' : 's'} on sale this week, saving {money(saleSave)} in all. Sale prices are already in your total.
+              </Note>
+            </View>
+          ) : (
+            <Note style={{ marginTop: 4, fontSize: 13, color: '#2a4a36' }}>
+              No sale prices yet: they show here once live prices are on (Stores, Real prices). Meanwhile, open each store's coupon page with your list on top and clip the ones that match.
+            </Note>
+          )}
           {clipStores.map((s) => {
             const n = r.lines.filter((l) => l.sid === s.id && !l.have).length;
             return (
               <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', marginTop: 10, gap: 10 }}>
                 <Text style={{ flex: 1, fontWeight: '600' }}>
                   {chainByKey(s.chain).name}
-                  <Text style={{ fontWeight: '400', color: C.mute }}>{`  · ${n} item${n === 1 ? '' : 's'}`}</Text>
+                  <Text style={{ fontWeight: '400', color: C.mute }}>{`  · ${n} item${n === 1 ? '' : 's'}`}{sales.some((l) => l.sid === s.id) ? ` · ${sales.filter((l) => l.sid === s.id).length} on sale` : ''}</Text>
                 </Text>
                 <Btn small label="Coupons" onPress={() => openClip(s.id)} />
               </View>

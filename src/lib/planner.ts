@@ -5,7 +5,7 @@ import { chainByKey } from '../data/chains';
 import type { AppState, Price, Store } from './types';
 
 type Prices = Record<string, Record<string, Price>>;
-export type Line = { iid: string; sid: string; need: number; pk: number; pr: Price; cost: number; have?: boolean };
+export type Line = { iid: string; sid: string; need: number; pk: number; pr: Price; cost: number; have?: boolean; staple?: boolean };
 export type Route = { order: string[]; drive: number; legs: { to: string; min: number }[] };
 export type PlanResult =
   | { ok: false; msg: string }
@@ -108,7 +108,7 @@ function schedule(sel: Sel, state: AppState) {
       if (lk && RC[lk] && eligible(RC[lk], state)) row[s] = lk;
       else {
         const l = sel[s] ?? [];
-        row[s] = l.length ? l[(d + OFF[s]) % l.length] : null;
+        row[s] = l.length ? l[(d + OFF[s] + (state.week ?? 0)) % l.length] : null;
       }
     }
     out.push(row);
@@ -123,6 +123,12 @@ function needsOf(sch: Record<string, string | null>[], state: AppState) {
       if (!r) continue;
       for (const [iid, q] of ingr(r, state)) n[iid] = (n[iid] ?? 0) + q * k;
     }
+  // Staples are bought every week, on top of what the meals need.
+  for (const iid in state.staples ?? {}) {
+    const packs = state.staples[iid];
+    if (!IT[iid] || state.avoid[iid] || !(packs > 0)) continue;
+    n[iid] = (n[iid] ?? 0) + packs * IT[iid].u;
+  }
   return n;
 }
 function basket(need: Record<string, number>, ids: string[], PR: Prices, state: AppState, detail = false) {
@@ -279,6 +285,7 @@ export function plan(state: AppState): PlanResult {
     splits.push({ k, ids: best.ids, cost: best.cost, drive: route(best.ids, state).drive, save: 0, byStore: by });
   }
   for (const o of splits) o.save = splits[0].cost - o.cost;
+  for (const l of bk.lines) if (state.staples?.[l.iid]) l.staple = true;
   const est = bk.lines.filter((l) => !l.have && l.pr.kind === 'estimate').reduce((a, l) => a + l.cost, 0);
   const meals = state.settings.days * activeSlots(state).length;
   return {

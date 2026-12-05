@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Pressable, Share, Text, TextInput, View } from 'react-native';
-import { IT } from '../data/catalog';
+import { Alert, Pressable, Share, Text, TextInput, View } from 'react-native';
+import { IT, ITEMS } from '../data/catalog';
+import { closeWeek } from '../lib/weeks';
 import type { Line } from '../lib/planner';
 import { useApp } from '../lib/state';
 import { Btn, Card, H2, Note, Tag } from '../components/ui';
@@ -13,6 +14,7 @@ export function ListScreen() {
   const { state, result, update } = useApp();
   const [open, setOpen] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
+  const [addingStaple, setAddingStaple] = useState(false);
 
   if (!result || !result.ok)
     return (
@@ -64,6 +66,7 @@ export function ListScreen() {
             </Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 }}>
               <Tag kind={l.pr.kind} />
+              {l.staple && <Text style={{ fontSize: 11, fontWeight: '800', color: C.g }}>STAPLE</Text>}
               {l.pr.sale != null && <Text style={{ fontSize: 11, fontWeight: '800', color: C.warn }}>SALE</Text>}
               <Note>{money(l.pr.p)} each{l.pr.sale != null ? ` (was ${money(l.pr.sale)})` : ''} · needs about {+l.need.toFixed(1)} {it.ul}</Note>
             </View>
@@ -107,6 +110,7 @@ export function ListScreen() {
   };
 
   const avoided = Object.keys(state.avoid);
+  const staples = Object.keys(state.staples ?? {}).filter((iid) => IT[iid]);
 
   return (
     <Screen sub="Shopping list">
@@ -140,6 +144,34 @@ export function ListScreen() {
         );
       })}
 
+      <H2>Staples</H2>
+      <Card>
+        <Note>Things you buy every week, whatever the meals. They're added to the list and priced like everything else.</Note>
+        {staples.length > 0 && (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+            {staples.map((iid) => (
+              <Btn key={iid} small kind="ghost" label={`${state.staples[iid] > 1 ? state.staples[iid] + ' × ' : ''}${IT[iid]?.n ?? iid}  ✕`} onPress={() => update((d) => { delete d.staples[iid]; })} />
+            ))}
+          </View>
+        )}
+        <Btn small label={addingStaple ? 'Done adding' : 'Add staples'} kind={addingStaple ? 'ghost' : 'primary'} onPress={() => setAddingStaple(!addingStaple)} style={{ alignSelf: 'flex-start', marginTop: 10 }} />
+        {addingStaple && CAT_ORDER.map((cat) => {
+          const opts = ITEMS.filter((it) => it.c === cat && !state.staples[it.id] && !state.avoid[it.id]);
+          if (!opts.length) return null;
+          return (
+            <View key={cat} style={{ marginTop: 10 }}>
+              <Text style={{ color: C.mute, fontWeight: '700', fontSize: 12 }}>{cat.toUpperCase()}</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                {opts.map((it) => (
+                  <Btn key={it.id} small kind="ghost" label={`+ ${it.n}`} onPress={() => update((d) => { d.staples[it.id] = 1; })} />
+                ))}
+              </View>
+            </View>
+          );
+        })}
+        {staples.length > 0 && <Note style={{ marginTop: 8 }}>Tap a staple to remove it.</Note>}
+      </Card>
+
       {have.length > 0 && (
         <>
           <H2>Already at home</H2>
@@ -160,6 +192,16 @@ export function ListScreen() {
           </Card>
         </>
       )}
+      <H2>Done shopping?</H2>
+      <Card>
+        <Note>Start next week to save this one, clear the check marks and plan new meals with today's prices. Past weeks are under You.</Note>
+        <Btn small label="Start next week" style={{ alignSelf: 'flex-start', marginTop: 10 }} onPress={() =>
+          Alert.alert('Start next week?', `This week (${money(result.total)}) is saved under You, and the list starts fresh.`, [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Start next week', onPress: () => update((d) => { closeWeek(d, result); }) },
+          ])
+        } />
+      </Card>
     </Screen>
   );
 }

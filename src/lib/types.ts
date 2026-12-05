@@ -49,8 +49,20 @@ export type AppState = {
   got: Record<string, 1>;
   userPrices: Record<string, Record<string, number>>;
   locks: Record<string, string>;
-  clipLog: Record<string, { at: string; clipped: number }>; // by chain key
+  staples: Record<string, number>; // item id -> packs bought every week, whatever the meals
+  weeks: Week[]; // past weeks, newest first
+  week: number; // how many weeks have been started; rotates the meal order
+  clipLog: Record<string, { at: string; clipped: number }>; // by chain key (unused since auto-clip was dropped)
   clipIntroSeen: boolean;
+};
+
+// A finished week, saved when the shopper starts the next one.
+export type Week = {
+  at: string; // ISO time the week was closed
+  total: number;
+  stores: string[]; // store names in trip order
+  got: string[]; // item ids checked off
+  meals: Record<string, string>; // day + slot -> recipe id, to plan the same meals again
 };
 
 export type PriceKind = 'checked' | 'estimate' | 'yours';

@@ -1,18 +1,30 @@
 import React from 'react';
-import { Alert, View } from 'react-native';
+import { Alert, Text, View } from 'react-native';
 import { DIETS, SLOTS } from '../data/catalog';
 import { useApp } from '../lib/state';
-import { Btn, Chip, H2, Note, Seg, Stepper } from '../components/ui';
-import { money0 } from '../components/theme';
+import { repeatWeek, suggestedStaples } from '../lib/weeks';
+import { IT } from '../data/catalog';
+import { Btn, Card, Chip, H2, Note, Seg, Stepper } from '../components/ui';
+import { money, money0 } from '../components/theme';
 import { BudgetPicker, Screen } from './parts';
 
 export function You() {
   const { state, update, reset } = useApp();
   const st = state.settings;
   const set = (fn: (s: typeof st) => void) => update((d) => { fn(d.settings); });
+  const sugg = suggestedStaples(state);
+  const weeks = state.weeks ?? [];
 
   return (
     <Screen sub="Household and settings">
+      {sugg.length > 0 && (
+        <Card style={{ marginBottom: 14 }}>
+          <Text style={{ fontWeight: '700' }}>You buy these almost every week</Text>
+          <Note style={{ marginTop: 4 }}>{sugg.map((iid) => IT[iid]?.n ?? iid).join(', ')}. Make them staples so they're always on the list?</Note>
+          <Btn small label="Make them staples" onPress={() => update((d) => { for (const iid of sugg) d.staples[iid] = 1; })} style={{ alignSelf: 'flex-start', marginTop: 10 }} />
+        </Card>
+      )}
+
       <H2 style={{ marginTop: 0 }}>Household</H2>
       <Stepper label="Adults" hint="13 and up" value={st.adults} min={0} max={10} onChange={(v) => set((s) => { s.adults = v; })} />
       <Stepper label="Kids" hint="under 13" value={st.kids} min={0} max={10} onChange={(v) => set((s) => { s.kids = v; })} />
@@ -43,6 +55,24 @@ export function You() {
           <View style={{ height: 10 }} />
           <Stepper label={`My time is worth ${money0(st.timeValue)}/hr`} value={st.timeValue / 5} min={0} max={20} onChange={(v) => set((s) => { s.timeValue = v * 5; })} />
           <Note>An extra stop has to save more than the driving and shopping time costs you.</Note>
+        </>
+      )}
+
+      {weeks.length > 0 && (
+        <>
+          <H2>Past weeks</H2>
+          <Card style={{ paddingVertical: 6 }}>
+            {weeks.map((w, i) => (
+              <View key={w.at} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: '#e5e9e7' }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontWeight: '600' }}>Week of {new Date(w.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} · {money(w.total)}</Text>
+                  <Note style={{ fontSize: 12.5 }}>{w.stores.join(', ')} · {w.got.length} items checked off</Note>
+                </View>
+                <Btn small kind="ghost" label="Same meals" onPress={() => update((d) => { repeatWeek(d, w); })} />
+              </View>
+            ))}
+          </Card>
+          <Note>Same meals plans that week's meals again, priced with today's prices.</Note>
         </>
       )}
 

@@ -11,6 +11,6 @@ export function defaultState(): AppState {
       meals: { b: 1, l: 1, d: 1, s: 1 }, variety: 4, diet: {},
       maxStores: 2, objective: 'balanced', timeValue: 20, costco: false,
     },
-    avoid: {}, have: {}, got: {}, userPrices: {}, locks: {}, clipLog: {}, clipIntroSeen: false,
+    avoid: {}, have: {}, got: {}, userPrices: {}, locks: {}, staples: {}, weeks: [], week: 0, clipLog: {}, clipIntroSeen: false,
   };
 }
