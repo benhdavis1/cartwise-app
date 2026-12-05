@@ -1,6 +1,9 @@
 import type { DietKey, Slot } from '../data/catalog';
 
 export type Checked = Record<string, { p: number; u: number; lb: string }>;
+// A price read from a store's live price feed (Kroger API). p is what you'd pay today (sale price
+// when there is one), reg the regular price, u our units in their package, lb their product name.
+export type LivePrice = { p: number; reg: number; u: number; lb: string; pid: string };
 
 export type Store = {
   id: string;
@@ -13,6 +16,9 @@ export type Store = {
   checkedSrc?: string;
   reference?: boolean; // uses the reference basket as checked prices
   minutes?: number; // drive time from home if known
+  live?: Record<string, LivePrice>; // live prices for this exact store
+  liveAt?: string; // ISO time the live prices were read
+  krogerLoc?: string; // Kroger API location id
 };
 
 export type Place = { label: string; lat: number; lng: number };
@@ -48,4 +54,4 @@ export type AppState = {
 };
 
 export type PriceKind = 'checked' | 'estimate' | 'yours';
-export type Price = { p: number; u: number; kind: PriceKind; lb: string; src: string };
+export type Price = { p: number; u: number; kind: PriceKind; lb: string; src: string; sale?: number /* regular price when on sale */ };

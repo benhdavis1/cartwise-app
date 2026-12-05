@@ -64,7 +64,8 @@ export function ListScreen() {
             </Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 }}>
               <Tag kind={l.pr.kind} />
-              <Note>{money(l.pr.p)} each · needs about {+l.need.toFixed(1)} {it.ul}</Note>
+              {l.pr.sale != null && <Text style={{ fontSize: 11, fontWeight: '800', color: C.warn }}>SALE</Text>}
+              <Note>{money(l.pr.p)} each{l.pr.sale != null ? ` (was ${money(l.pr.sale)})` : ''} · needs about {+l.need.toFixed(1)} {it.ul}</Note>
             </View>
           </Pressable>
           <Text style={{ fontWeight: '800', fontSize: 15 }}>{l.have ? 'have' : money(l.cost)}</Text>

@@ -31,7 +31,7 @@ account ($99 a year).
 | Screen | What it does |
 | --- | --- |
 | Setup | Any US ZIP or city, household size, budget, meals, diet, stores per trip. A Chicago sample area is optional. |
-| Home | Budget ring, money left, cost per serving, the trip (stores in driving order with cost per store), how much is estimated, and a checked-prices-only comparison. |
+| Home | Budget ring, money left, cost per serving, the trip (stores in driving order with cost per store), the cheapest way to split the same week across 1, 2 or 3 stores with what each saves, how much is estimated, and a checked-prices-only comparison. |
 | Meals | The week, meal by meal. Tap to see how to make it, or swap it for another that fits the diet. |
 | List | Items by store and aisle, check off as you shop, type the shelf price, mark "already have", or never use an item. Share the list as text. |
 | Stores | Change location, turn stores on or off, warehouse club membership, price level and price source for each store, and a Coupons button for supported chains. |
@@ -46,7 +46,7 @@ Every price is labeled:
 - **yours**: typed by you from the shelf;
 - **estimate**: the reference price times the chain's price level. Levels marked as survey levels come from Consumers' Checkbook; the rest are rough guesses.
 
-Live prices (for example the free Kroger Products API, which covers every Kroger banner) are the next step; see the product plan.
+- **live (Kroger)**: for Kroger-family stores (Kroger, Mariano's, Ralphs, Fred Meyer and the rest), Stores > Real prices reads today's price at that exact store from Kroger's public Products API, sale price included. It needs the client ID and secret of the shopper's own free Kroger developer app, pasted into the app and kept on the phone (`src/lib/kroger.ts`). Items whose package size can't be matched keep their estimate. A public release must move the secret to a small server.
 
 ### Nationwide
 
@@ -65,7 +65,7 @@ Live prices (for example the free Kroger Products API, which covers every Kroger
 
 ```
 npm install
-npm test            # planner, nationwide store parsing, chain matching, coupon pages
+npm test            # planner and splits, nationwide store parsing, chain matching, coupon pages, Kroger prices on a fake API
 npm run typecheck
 npx expo start      # dev server for Expo Go
 npx expo export --platform ios   # check the iPhone bundle builds

@@ -20,8 +20,12 @@ export type PlanResult =
       perServing: number;
       estimateShare: number; // share of the total that is estimated
       oneStore: { id: string; cost: number }[];
+      splits: SplitOption[]; // cheapest way to buy this same week at exactly 1, 2 and 3 stores
       meals: number;
     };
+// The cheapest set of exactly k stores for a week's food, its driving, and what it saves
+// against the cheapest single store.
+export type SplitOption = { k: number; ids: string[]; cost: number; drive: number; save: number; byStore: Record<string, number> };
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -45,7 +49,13 @@ export function priceOf(st: Store, iid: string, state: AppState): Price {
   const mult = ch.bulk ? it.cm ?? 3 : 1;
   const user = state.userPrices[st.id]?.[iid];
   const ck = st.checked?.[iid];
-  if (user != null) return { p: user, u: ck ? ck.u : it.u * mult, kind: 'yours', lb: ck ? ck.lb : `${it.n}, ${it.sz}`, src: 'You entered this price' };
+  const lv = st.live?.[iid];
+  if (user == null && lv) {
+    const day = st.liveAt ? new Date(st.liveAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'today';
+    return { p: lv.p, u: lv.u, kind: 'checked', lb: lv.lb, sale: lv.p < lv.reg ? lv.reg : undefined,
+      src: `Kroger price for this store, ${day}${lv.p < lv.reg ? ` (on sale, usually $${lv.reg.toFixed(2)})` : ''}` };
+  }
+  if (user != null) return { p: user, u: lv ? lv.u : ck ? ck.u : it.u * mult, kind: 'yours', lb: lv ? lv.lb : ck ? ck.lb : `${it.n}, ${it.sz}`, src: 'You entered this price' };
   if (ck) return { p: ck.p, u: ck.u, kind: 'checked', lb: ck.lb, src: st.checkedSrc ?? 'Checked on the store site' };
   if (st.reference || st.chain === 'marianos')
     return { p: it.p, u: it.u, kind: 'checked', lb: `${it.n}, ${it.sz}`, src: `marianos.com online price, ${BASE_CHECKED_ON}` };
@@ -252,6 +262,23 @@ export function plan(state: AppState): PlanResult {
   const sch = schedule(sel, state), need = needsOf(sch, state), bk = basket(need, bc.ids, PR, state, true);
   const byStore: Record<string, number> = {};
   for (const l of bk.lines) byStore[l.sid] = (byStore[l.sid] ?? 0) + l.cost;
+  const splits: SplitOption[] = [];
+  for (let k = 1; k <= Math.min(3, allowed.length); k++) {
+    let best: { ids: string[]; cost: number } | null = null;
+    for (const c of combos(allowed, k)) {
+      if (c.length !== k) continue;
+      const cost = basket(need, c, PR, state).total;
+      if (!best || cost < best.cost - 0.004) best = { ids: c, cost };
+    }
+    if (!best) continue;
+    // An extra store that saves under a dollar isn't worth the stop, so it isn't offered.
+    const prev = splits[splits.length - 1];
+    if (prev && best.cost > prev.cost - 1) break;
+    const by: Record<string, number> = {};
+    for (const l of basket(need, best.ids, PR, state, true).lines) by[l.sid] = (by[l.sid] ?? 0) + l.cost;
+    splits.push({ k, ids: best.ids, cost: best.cost, drive: route(best.ids, state).drive, save: 0, byStore: by });
+  }
+  for (const o of splits) o.save = splits[0].cost - o.cost;
   const est = bk.lines.filter((l) => !l.have && l.pr.kind === 'estimate').reduce((a, l) => a + l.cost, 0);
   const meals = state.settings.days * activeSlots(state).length;
   return {
@@ -259,11 +286,12 @@ export function plan(state: AppState): PlanResult {
     perServing: bk.total / (meals * servingsPerMeal(state)),
     estimateShare: bk.total ? est / bk.total : 0,
     oneStore: allowed.map((id) => ({ id, cost: basket(need, [id], PR, state).total })).sort((a, b) => a.cost - b.cost),
+    splits,
   };
 }
 
 // Stores whose prices were read for that exact store (not estimated from a chain level).
-export const hasCheckedPrices = (st: Store) => !!st.reference || st.chain === 'marianos' || Object.keys(st.checked ?? {}).length > 0;
+export const hasCheckedPrices = (st: Store) => Object.keys(st.live ?? {}).length > 0 || !!st.reference || st.chain === 'marianos' || Object.keys(st.checked ?? {}).length > 0;
 
 // The same plan, limited to stores with checked prices, so an estimate-heavy plan
 // can be compared with one the shopper can trust today.

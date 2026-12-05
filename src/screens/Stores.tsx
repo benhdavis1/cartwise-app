@@ -7,6 +7,7 @@ import { useNav } from '../lib/nav';
 import { useApp } from '../lib/state';
 import { Btn, Card, H2, Note } from '../components/ui';
 import { C } from '../components/theme';
+import { LivePrices } from './LivePrices';
 import { LocationPicker } from './LocationPicker';
 import { Screen, StoreLine } from './parts';
 
@@ -39,6 +40,8 @@ export function Stores() {
         )}
       </Card>
 
+      {!changing && <LivePrices />}
+
       {hasClub && (
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <View style={{ flex: 1 }}>
@@ -57,12 +60,13 @@ export function Stores() {
           const on = state.allowed[s.id] !== false;
           const blockedByClub = !!ch.member && !state.settings.costco;
           const mi = state.place ? miles(state.place, s) : null;
-          const checkedCount = s.checked ? Object.keys(s.checked).length : s.reference || s.chain === 'marianos' ? 42 : 0;
+          const liveCount = Object.keys(s.live ?? {}).length;
+          const checkedCount = liveCount || (s.checked ? Object.keys(s.checked).length : s.reference || s.chain === 'marianos' ? 42 : 0);
           const typed = Object.keys(state.userPrices[s.id] ?? {}).length;
           const bits = [
             mi != null ? `${mi.toFixed(1)} mi, about ${minutesFromHome(s, state.place)} min` : null,
             ch.key === 'other' ? 'Unknown chain, average prices assumed' : `${priceLevel(ch.idx)}${ch.cb ? '' : ' (rough guess)'}`,
-            checkedCount ? `${checkedCount} prices checked` : null,
+            checkedCount ? `${checkedCount} prices ${liveCount ? 'from Kroger' : 'checked'}` : null,
             typed ? `${typed} typed by you` : null,
             inPlan.has(s.id) ? 'In your plan' : null,
           ].filter(Boolean);
@@ -84,7 +88,7 @@ export function Stores() {
           );
         })}
       </Card>
-      <Note>Prices marked as a survey level come from Consumers' Checkbook's Chicago-area grocery survey; others are rough guesses until live prices are connected.</Note>
+      <Note>Prices marked as a survey level come from Consumers' Checkbook's Chicago-area grocery survey; others are rough guesses. Kroger-family stores can use live prices from Kroger (see Real prices above).</Note>
     </Screen>
   );
 }

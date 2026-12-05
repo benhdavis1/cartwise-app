@@ -42,9 +42,6 @@ export function Home() {
   const over = left < 0;
   const people = st.adults + st.kids;
   const order = r.rt.order.map((id) => storeById(state.stores, id)!).filter(Boolean);
-  const oneBest = r.oneStore[0];
-  const oneBestStore = oneBest ? storeById(state.stores, oneBest.id) : undefined;
-  const saveVsOne = oneBest ? oneBest.cost - r.total : 0;
   const clipStores = order.filter((s) => clipTargetFor(s.chain));
 
   return (
@@ -98,13 +95,41 @@ export function Home() {
         <Btn kind="ghost" small label="See the list" onPress={() => go('list')} style={{ marginTop: 12, alignSelf: 'flex-start' }} />
       </Card>
 
-      {oneBestStore && r.ids.length > 1 && (
+      {r.splits.length > 0 && (
         <Card>
-          <Text style={{ fontWeight: '700' }}>Why {r.ids.length} stores?</Text>
+          <Text style={{ fontWeight: '700' }}>Cheapest way to split it</Text>
           <Note style={{ marginTop: 4, fontSize: 13 }}>
-            Everything at {oneBestStore.name} alone would be {money(oneBest.cost)}, so splitting saves {money(saveVsOne)}.
-            {st.objective === 'balanced' ? ` Cartwise counts your time at ${money0(st.timeValue)} an hour when it decides.` : ''}
+            The same week of food at 1, 2 or 3 stores, with what each saves over one stop.
           </Note>
+          {r.splits.map((o) => {
+            const mine = o.ids.length === r.ids.length && o.ids.every((id) => r.ids.includes(id));
+            const names = o.ids.map((id) => storeById(state.stores, id)?.name ?? id);
+            return (
+              <View key={o.k} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontWeight: '600' }}>{o.k === 1 ? '1 store' : `${o.k} stores`}: {names.join(' + ')}</Text>
+                  <Note style={{ fontSize: 12.5 }}>
+                    {o.k > 1 ? `Saves ${money(o.save)} · ` : ''}about {o.drive} min driving
+                    {o.k > 1 ? ` · ${o.ids.map((id) => money(o.byStore[id] ?? 0)).join(' + ')}` : ''}
+                  </Note>
+                </View>
+                <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                  <Text style={{ fontWeight: '800', fontSize: 15 }}>{money(o.cost)}</Text>
+                  {mine ? (
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: C.g }}>Your plan</Text>
+                  ) : (
+                    <Btn small kind="ghost" label="Use" onPress={() => update((d) => { d.settings.maxStores = o.k; d.settings.objective = 'cheapest'; })} />
+                  )}
+                </View>
+              </View>
+            );
+          })}
+          {r.splits.length === 1 && <Note style={{ marginTop: 10, fontSize: 12.5 }}>A second store would save under $1 this week, so one stop is cheapest.</Note>}
+          {!r.splits.some((o) => o.ids.length === r.ids.length && o.ids.every((id) => r.ids.includes(id))) && st.objective === 'balanced' && (
+            <Note style={{ marginTop: 10, fontSize: 12.5 }}>
+              Your plan costs {money(r.total - r.splits[0].cost > 0 ? r.total - Math.min(...r.splits.map((o) => o.cost)) : 0)} more than the cheapest option because Cartwise counts your time at {money0(st.timeValue)} an hour and keeps driving short. Tap Use to go cheapest instead.
+            </Note>
+          )}
         </Card>
       )}
 

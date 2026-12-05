@@ -91,3 +91,22 @@ test('chain matching across regions', () => {
   ];
   for (const [name, key] of cases) assert.equal(chainFor(name).key, key, name);
 });
+
+test('split options: cheapest 1, 2 and 3 store sets, each saving at least a dollar more', () => {
+  const s = sample();
+  s.allowed = { 's-aldi': false };
+  const r = plan(s);
+  assert.ok(r.ok);
+  if (!r.ok) return;
+  assert.ok(r.splits.length >= 1);
+  assert.equal(r.splits[0].k, 1);
+  assert.equal(r.splits[0].save, 0);
+  for (let i = 1; i < r.splits.length; i++) {
+    assert.equal(r.splits[i].ids.length, r.splits[i].k);
+    assert.ok(r.splits[i].cost <= r.splits[i - 1].cost - 1);
+    const sum = Object.values(r.splits[i].byStore).reduce((a, b) => a + b, 0);
+    assert.ok(Math.abs(sum - r.splits[i].cost) < 0.01);
+  }
+  // the cheapest single store really is the cheapest of the one-store totals
+  assert.ok(Math.abs(r.splits[0].cost - r.oneStore[0].cost) < 0.01);
+});
