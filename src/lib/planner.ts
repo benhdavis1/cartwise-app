@@ -1,0 +1,277 @@
+// The Cartwise planner, ported from the web demo as pure functions (no UI, no globals),
+// so the same logic can run in the app, on a server, or in tests.
+import { BASE_CHECKED_ON, IT, ITEMS, RC, RECIPES, SLOTS, type Recipe, type Slot } from '../data/catalog';
+import { chainByKey } from '../data/chains';
+import type { AppState, Price, Store } from './types';
+
+type Prices = Record<string, Record<string, Price>>;
+export type Line = { iid: string; sid: string; need: number; pk: number; pr: Price; cost: number; have?: boolean };
+export type Route = { order: string[]; drive: number; legs: { to: string; min: number }[] };
+export type PlanResult =
+  | { ok: false; msg: string }
+  | {
+      ok: true;
+      sch: Record<string, string | null>[];
+      lines: Line[];
+      total: number;
+      ids: string[];
+      rt: Route;
+      byStore: Record<string, number>;
+      perServing: number;
+      estimateShare: number; // share of the total that is estimated
+      oneStore: { id: string; cost: number }[];
+      meals: number;
+    };
+
+const r2 = (v: number) => Math.round(v * 100) / 100;
+
+// ---------- distance and drive time ----------
+export function miles(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  const R = 3958.8, t = (x: number) => (x * Math.PI) / 180;
+  const dl = t(b.lat - a.lat), dg = t(b.lng - a.lng);
+  const h = Math.sin(dl / 2) ** 2 + Math.cos(t(a.lat)) * Math.cos(t(b.lat)) * Math.sin(dg / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+// Road distance is roughly 1.3x straight-line; 20 mph average plus 2 min to park.
+export const driveMin = (mi: number) => Math.round(((mi * 1.3) / 20) * 60 + 2);
+export function minutesFromHome(st: Store, home: { lat: number; lng: number } | null) {
+  if (st.minutes != null) return st.minutes;
+  return home ? driveMin(miles(home, st)) : 10;
+}
+
+// ---------- prices ----------
+export function priceOf(st: Store, iid: string, state: AppState): Price {
+  const it = IT[iid], ch = chainByKey(st.chain);
+  const mult = ch.bulk ? it.cm ?? 3 : 1;
+  const user = state.userPrices[st.id]?.[iid];
+  const ck = st.checked?.[iid];
+  if (user != null) return { p: user, u: ck ? ck.u : it.u * mult, kind: 'yours', lb: ck ? ck.lb : `${it.n}, ${it.sz}`, src: 'You entered this price' };
+  if (ck) return { p: ck.p, u: ck.u, kind: 'checked', lb: ck.lb, src: st.checkedSrc ?? 'Checked on the store site' };
+  if (st.reference || st.chain === 'marianos')
+    return { p: it.p, u: it.u, kind: 'checked', lb: `${it.n}, ${it.sz}`, src: `marianos.com online price, ${BASE_CHECKED_ON}` };
+  const p = r2(it.p * mult * ch.idx);
+  return {
+    p, u: it.u * mult, kind: 'estimate',
+    lb: ch.bulk ? `${it.n}, bulk pack (about ${+mult.toFixed(1)}x ${it.sz})` : `${it.n}, ${it.sz}`,
+    src: `Estimate: reference price x ${ch.idx.toFixed(2)} (${ch.cb ? "Consumers' Checkbook price level" : 'rough price level'})`,
+  };
+}
+export function buildPrices(state: AppState): Prices {
+  const out: Prices = {};
+  for (const st of state.stores) {
+    out[st.id] = {};
+    for (const it of ITEMS) out[st.id][it.id] = priceOf(st, it.id, state);
+  }
+  return out;
+}
+
+// ---------- diet and recipes ----------
+export function itemBanned(iid: string, state: AppState) {
+  const f = IT[iid].f ?? {}, d = state.settings.diet;
+  if (state.avoid[iid]) return true;
+  if (d.df && f.d) return true;
+  if (d.gf && f.g) return true;
+  if (f.m) {
+    if (d.veg) return true;
+    if (d.pesc && f.m !== 'fish') return true;
+    if (d.nobeef && f.m === 'beef') return true;
+  }
+  return false;
+}
+export const ingr = (r: Recipe, state: AppState) => r.i.filter((x) => !(x[2] && itemBanned(x[0], state)));
+export function eligible(r: Recipe, state: AppState) {
+  if (!state.settings.meals[r.s]) return false;
+  if (state.settings.diet.quick && r.t > 20) return false;
+  return r.i.every((x) => x[2] || !itemBanned(x[0], state));
+}
+export const servingsPerMeal = (s: AppState) => s.settings.adults + 0.6 * s.settings.kids;
+export const activeSlots = (s: AppState) => SLOTS.filter(([k]) => s.settings.meals[k]).map(([k]) => k);
+const OFF: Record<Slot, number> = { b: 0, l: 1, d: 2, s: 3 };
+
+type Sel = Partial<Record<Slot, string[]>>;
+function schedule(sel: Sel, state: AppState) {
+  const out: Record<string, string | null>[] = [];
+  for (let d = 0; d < state.settings.days; d++) {
+    const row: Record<string, string | null> = {};
+    for (const s of activeSlots(state)) {
+      const lk = state.locks[d + s];
+      if (lk && RC[lk] && eligible(RC[lk], state)) row[s] = lk;
+      else {
+        const l = sel[s] ?? [];
+        row[s] = l.length ? l[(d + OFF[s]) % l.length] : null;
+      }
+    }
+    out.push(row);
+  }
+  return out;
+}
+function needsOf(sch: Record<string, string | null>[], state: AppState) {
+  const n: Record<string, number> = {}, k = servingsPerMeal(state);
+  for (const row of sch)
+    for (const s in row) {
+      const r = row[s] ? RC[row[s] as string] : null;
+      if (!r) continue;
+      for (const [iid, q] of ingr(r, state)) n[iid] = (n[iid] ?? 0) + q * k;
+    }
+  return n;
+}
+function basket(need: Record<string, number>, ids: string[], PR: Prices, state: AppState, detail = false) {
+  let total = 0;
+  const lines: Line[] = [];
+  for (const iid in need) {
+    const q = need[iid];
+    if (q <= 1e-9) continue;
+    let best: { pk: number; cost: number; pr: Price } | null = null, bestId = '';
+    for (const sid of ids) {
+      const pr = PR[sid][iid];
+      const pk = Math.max(1, Math.ceil(q / pr.u - 1e-9));
+      const cost = pk * pr.p;
+      if (!best || cost < best.cost - 1e-9) { best = { pk, cost, pr }; bestId = sid; }
+    }
+    if (!best) continue;
+    if (state.have[iid]) { if (detail) lines.push({ iid, sid: bestId, need: q, pk: best.pk, pr: best.pr, cost: 0, have: true }); continue; }
+    total += best.cost;
+    if (detail) lines.push({ iid, sid: bestId, need: q, ...best });
+  }
+  return { total, lines };
+}
+const appealOf = (sel: Sel, state: AppState) =>
+  schedule(sel, state).reduce((a, row) => a + Object.values(row).reduce((b, id) => b + (id ? RC[id].a : 0), 0), 0);
+
+function optimize(sel0: Sel, ids: string[], elig: Record<string, { id: string }[]>, PR: Prices, state: AppState): Sel {
+  const sel: Sel = JSON.parse(JSON.stringify(sel0));
+  const costOf = () => basket(needsOf(schedule(sel, state), state), ids, PR, state).total;
+  let cur = costOf(), ap = appealOf(sel, state);
+  const B = state.settings.budget;
+  for (let pass = 0; pass < 6; pass++) {
+    let improved = false;
+    for (const s of activeSlots(state)) {
+      const list = sel[s]!;
+      for (let k = 0; k < list.length; k++)
+        for (const cand of elig[s]) {
+          if (list.includes(cand.id)) continue;
+          const old = list[k];
+          list[k] = cand.id;
+          const c = costOf(), a = appealOf(sel, state);
+          let better: boolean;
+          if (cur > B + 1e-9) better = c < cur - 0.004;
+          else if (state.settings.spend === 'best') better = c <= B + 1e-9 && (a > ap || (a === ap && c < cur - 0.004));
+          else better = c < cur - 0.004 || (Math.abs(c - cur) < 0.004 && a > ap);
+          if (better) { cur = c; ap = a; improved = true; } else list[k] = old;
+        }
+    }
+    if (!improved) break;
+  }
+  return sel;
+}
+function combos(ids: string[], k: number) {
+  const out: string[][] = [];
+  const rec = (st: number, acc: string[]) => {
+    if (acc.length) out.push(acc.slice());
+    if (acc.length === k) return;
+    for (let i = st; i < ids.length; i++) { acc.push(ids[i]); rec(i + 1, acc); acc.pop(); }
+  };
+  rec(0, []);
+  return out;
+}
+function perms<T>(a: T[]): T[][] {
+  if (a.length <= 1) return [a];
+  const o: T[][] = [];
+  a.forEach((x, i) => perms(a.slice(0, i).concat(a.slice(i + 1))).forEach((p) => o.push([x, ...p])));
+  return o;
+}
+function route(ids: string[], state: AppState): Route {
+  const by = (id: string) => state.stores.find((s) => s.id === id)!;
+  const home = state.place;
+  let best: Route | null = null;
+  for (const p of perms(ids)) {
+    const st = p.map(by);
+    const legs = [{ to: st[0].id, min: minutesFromHome(st[0], home) }];
+    for (let i = 1; i < st.length; i++) legs.push({ to: st[i].id, min: driveMin(miles(st[i - 1], st[i])) });
+    legs.push({ to: 'home', min: minutesFromHome(st[st.length - 1], home) });
+    const drive = legs.reduce((a, l) => a + l.min, 0);
+    if (!best || drive < best.drive) best = { order: p, legs, drive };
+  }
+  return best!;
+}
+function score(ids: string[], cost: number, rt: Route, state: AppState) {
+  if (state.settings.objective === 'cheapest') return cost + rt.drive * 0.0001 + ids.length * 0.00001;
+  return cost + (state.settings.timeValue * (rt.drive + 15 * ids.length)) / 60;
+}
+export function allowedIds(state: AppState) {
+  return state.stores
+    .filter((st) => state.allowed[st.id] !== false && (!chainByKey(st.chain).member || state.settings.costco))
+    .map((st) => st.id);
+}
+
+// Keeps the search fast on a phone: only the nearest 8 allowed stores are combined.
+const MAX_CANDIDATES = 8;
+
+export function plan(state: AppState): PlanResult {
+  const PR = buildPrices(state);
+  let allowed = allowedIds(state);
+  if (!allowed.length) return { ok: false, msg: 'Pick at least one store to shop at.' };
+  if (servingsPerMeal(state) <= 0) return { ok: false, msg: 'Add at least one person.' };
+  if (!activeSlots(state).length) return { ok: false, msg: 'Turn on at least one meal.' };
+  if (allowed.length > MAX_CANDIDATES) {
+    const by = (id: string) => state.stores.find((s) => s.id === id)!;
+    allowed = allowed
+      .map((id) => ({ id, m: minutesFromHome(by(id), state.place) }))
+      .sort((a, b) => a.m - b.m)
+      .slice(0, MAX_CANDIDATES)
+      .map((x) => x.id);
+  }
+  const unit = (r: Recipe) =>
+    ingr(r, state).reduce((c, [iid, q]) => c + q * Math.min(...allowed.map((sid) => PR[sid][iid].p / PR[sid][iid].u)), 0);
+  const elig: Record<string, { id: string; c: number }[]> = {};
+  for (const s of activeSlots(state)) {
+    elig[s] = RECIPES.filter((r) => r.s === s && eligible(r, state)).map((r) => ({ id: r.id, c: unit(r) })).sort((a, b) => a.c - b.c);
+    if (!elig[s].length) {
+      const nm = SLOTS.find((x) => x[0] === s)![1].toLowerCase();
+      return { ok: false, msg: `No ${nm} recipes fit these diet settings. Loosen a diet setting or turn that meal off.` };
+    }
+  }
+  let sel: Sel = {};
+  for (const s of activeSlots(state)) sel[s] = elig[s].slice(0, Math.min(state.settings.variety, elig[s].length)).map((x) => x.id);
+
+  const bestCombo = (sl: Sel) => {
+    const k = Math.min(state.settings.maxStores, allowed.length);
+    const need = needsOf(schedule(sl, state), state);
+    let best: { ids: string[]; cost: number; rt: Route; sc: number } | null = null;
+    for (const c of combos(allowed, k)) {
+      const cost = basket(need, c, PR, state).total, rt = route(c, state), sc = score(c, cost, rt, state);
+      if (!best || sc < best.sc - 1e-9) best = { ids: c, cost, rt, sc };
+    }
+    return best!;
+  };
+  sel = optimize(sel, allowed, elig, PR, state);
+  let bc = bestCombo(sel);
+  sel = optimize(sel, bc.ids, elig, PR, state);
+  bc = bestCombo(sel);
+
+  const sch = schedule(sel, state), need = needsOf(sch, state), bk = basket(need, bc.ids, PR, state, true);
+  const byStore: Record<string, number> = {};
+  for (const l of bk.lines) byStore[l.sid] = (byStore[l.sid] ?? 0) + l.cost;
+  const est = bk.lines.filter((l) => !l.have && l.pr.kind === 'estimate').reduce((a, l) => a + l.cost, 0);
+  const meals = state.settings.days * activeSlots(state).length;
+  return {
+    ok: true, sch, lines: bk.lines, total: bk.total, ids: bc.ids, rt: bc.rt, byStore, meals,
+    perServing: bk.total / (meals * servingsPerMeal(state)),
+    estimateShare: bk.total ? est / bk.total : 0,
+    oneStore: allowed.map((id) => ({ id, cost: basket(need, [id], PR, state).total })).sort((a, b) => a.cost - b.cost),
+  };
+}
+
+// Stores whose prices were read for that exact store (not estimated from a chain level).
+export const hasCheckedPrices = (st: Store) => !!st.reference || st.chain === 'marianos' || Object.keys(st.checked ?? {}).length > 0;
+
+// The same plan, limited to stores with checked prices, so an estimate-heavy plan
+// can be compared with one the shopper can trust today.
+export function planCheckedOnly(state: AppState): PlanResult | null {
+  const checked = state.stores.filter(hasCheckedPrices).map((s) => s.id);
+  if (!checked.length) return null;
+  const allowed: Record<string, boolean> = {};
+  for (const s of state.stores) allowed[s.id] = checked.includes(s.id) && state.allowed[s.id] !== false;
+  if (!Object.values(allowed).some(Boolean)) return null;
+  return plan({ ...state, allowed });
+}
