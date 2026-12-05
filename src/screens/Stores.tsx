@@ -77,7 +77,7 @@ export function Stores() {
               {clip && (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginLeft: 46, marginBottom: 10 }}>
                   <Note style={{ flex: 1 }}>Digital coupons can be clipped in the app.</Note>
-                  <Btn small kind="ghost" label="Clip all" onPress={() => openClip(s.id)} />
+                  <Btn small kind="ghost" label="Coupons" onPress={() => openClip(s.id)} />
                 </View>
               )}
             </View>

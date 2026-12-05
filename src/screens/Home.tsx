@@ -110,19 +110,19 @@ export function Home() {
 
       {clipStores.length > 0 && (
         <Card style={{ backgroundColor: C.gl }}>
-          <Text style={{ fontWeight: '800', fontSize: 16, color: C.g }}>Clip this week's coupons</Text>
+          <Text style={{ fontWeight: '800', fontSize: 16, color: C.g }}>Coupons for your list</Text>
           <Note style={{ marginTop: 4, fontSize: 13, color: '#2a4a36' }}>
-            Sign in to your store account on the store's own page, then Cartwise taps Clip on every coupon for you.
+            Open each store's coupon page with your list on top, and clip the ones that match.
           </Note>
           {clipStores.map((s) => {
-            const log = state.clipLog[chainByKey(s.chain).key];
+            const n = r.lines.filter((l) => l.sid === s.id && !l.have).length;
             return (
               <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', marginTop: 10, gap: 10 }}>
                 <Text style={{ flex: 1, fontWeight: '600' }}>
                   {chainByKey(s.chain).name}
-                  {log ? <Text style={{ fontWeight: '400', color: C.mute }}>{`  · ${log.clipped} clipped ${log.at}`}</Text> : null}
+                  <Text style={{ fontWeight: '400', color: C.mute }}>{`  · ${n} item${n === 1 ? '' : 's'}`}</Text>
                 </Text>
-                <Btn small label="Clip all" onPress={() => openClip(s.id)} />
+                <Btn small label="Coupons" onPress={() => openClip(s.id)} />
               </View>
             );
           })}

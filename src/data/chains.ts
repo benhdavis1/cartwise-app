@@ -1,6 +1,6 @@
 // Nationwide chain directory. Stores found near any US location are matched to a chain here
 // by name or brand. The chain gives a price level (vs the reference basket), a badge colour,
-// and, for chains on a shared coupon platform, how Cartwise can clip that chain's coupons.
+// and, for chains on a shared coupon platform, where that chain's coupon page is.
 //
 // Price levels marked cb come from Consumers' Checkbook's Chicago-area survey (Nov 2025).
 // The rest are rough guesses, labeled as such in the app, until live prices replace them.
@@ -26,7 +26,7 @@ const a = (key: string, name: string, match: RegExp, site: string, col = '#d6262
 });
 
 export const CHAINS: Chain[] = [
-  // Kroger family: one shared website platform, so one clip script covers every banner.
+  // Kroger family: one shared website platform, so one coupon page design covers every banner.
   k('marianos', "Mariano's", /mariano/i, 'www.marianos.com', '#6b2c91', 1.0),
   k('kroger', 'Kroger', /^kroger|kroger marketplace/i, 'www.kroger.com', '#1d4ea2', 0.95),
   k('ralphs', 'Ralphs', /ralphs/i, 'www.ralphs.com', '#d71920'),
@@ -58,12 +58,12 @@ export const CHAINS: Chain[] = [
   a('starmarket', 'Star Market', /star market/i, 'www.starmarket.com', '#d6262b'),
   a('carrs', 'Carrs', /^carrs\b/i, 'www.carrsqc.com', '#d6262b'),
   a('haggen', 'Haggen', /haggen/i, 'www.haggen.com', '#00843d'),
-  // Kroger and Albertsons banners on their own websites: prices yes, Clip all not yet.
+  // Kroger and Albertsons banners on their own websites: prices yes, coupon page link not yet.
   { key: 'harristeeter', name: 'Harris Teeter', match: /harris teeter/i, idx: 1.06, col: '#00704a' },
   { key: 'ruler', name: 'Ruler Foods', match: /ruler foods/i, idx: 0.78, col: '#e31837' },
   { key: 'marketstreet', name: 'Market Street', match: /^market street/i, idx: 1.08, col: '#5a2d82' },
   { key: 'united', name: 'United Supermarkets', match: /united supermarkets/i, idx: 0.98, col: '#00529f' },
-  // National chains without a shared clip platform yet.
+  // National chains without a shared coupon platform yet.
   { key: 'aldi', name: 'ALDI', match: /^aldi\b/i, idx: 0.62, cb: 1, col: '#00005f' },
   { key: 'walmart', name: 'Walmart', match: /walmart/i, idx: 0.81, cb: 1, col: '#0071ce' },
   { key: 'target', name: 'Target', match: /^target\b/i, idx: 0.87, cb: 1, col: '#cc0000' },
