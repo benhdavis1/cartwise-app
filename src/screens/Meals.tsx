@@ -5,6 +5,7 @@ import { eligible, ingr } from '../lib/planner';
 import { useApp } from '../lib/state';
 import { Btn, Card, H2, Note } from '../components/ui';
 import { C } from '../components/theme';
+import { SaleDinners } from './SaleDinners';
 import { Screen } from './parts';
 
 const DAY = ['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5', 'Day 6', 'Day 7', 'Day 8', 'Day 9', 'Day 10', 'Day 11', 'Day 12', 'Day 13', 'Day 14'];
@@ -29,6 +30,9 @@ export function Meals() {
       <Note style={{ fontSize: 13, marginBottom: 4 }}>
         Cartwise picks meals that fit your budget and repeats a few so ingredients get used up. Tap a meal to see how to make it or swap it.
       </Note>
+      <View style={{ marginTop: 10 }}>
+        <SaleDinners />
+      </View>
       {lockCount > 0 && (
         <Btn kind="ghost" small label={`Clear my ${lockCount} picks`} onPress={() => update((d) => { d.locks = {}; })} style={{ alignSelf: 'flex-start', marginTop: 8 }} />
       )}

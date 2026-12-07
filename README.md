@@ -32,7 +32,7 @@ account ($99 a year).
 | --- | --- |
 | Setup | Any US ZIP or city, household size, budget, meals, diet, stores per trip. A Chicago sample area is optional. |
 | Home | Budget ring, money left, cost per serving, the trip (stores in driving order with cost per store), the cheapest way to split the same week across 1, 2 or 3 stores with what each saves, how much is estimated, and a checked-prices-only comparison. |
-| Meals | The week, meal by meal. Tap to see how to make it, or swap it for another that fits the diet. |
+| Meals | Dinners from this week's sales: dinners ranked by how much of them is on sale at your stores (or by cost per serving when there are no sale prices yet); pick some and their ingredients go on the list. Then the week, meal by meal: tap to see how to make it, or swap it for another that fits the diet. |
 | List | Items by store and aisle, check off as you shop, type the shelf price, mark "already have", or never use an item. Staples (bought every week, whatever the meals), sale tags, Share as text, and Start next week. |
 | Stores | Change location, turn stores on or off, warehouse club membership, price level and price source for each store, and a Coupons button for supported chains. |
 | You | Household, budget, variety, diet, trip settings, past weeks (plan the same meals again), staple suggestions from what you check off, start over. |
@@ -65,7 +65,7 @@ Every price is labeled:
 
 ```
 npm install
-npm test            # planner and splits, staples and weeks, nationwide store parsing, chain matching, coupon pages, Kroger prices on a fake API
+npm test            # planner and splits, staples and weeks, meals from sales, nationwide store parsing, chain matching, coupon pages, Kroger prices on a fake API
 npm run typecheck
 npx expo start      # dev server for Expo Go
 npx expo export --platform ios   # check the iPhone bundle builds
