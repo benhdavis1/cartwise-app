@@ -28,7 +28,7 @@ export function stepPantry(d: AppState, iid: string, dir: 1 | -1): void {
   else d.pantry[iid] = (halves / 2) * it.u;
 }
 
-export type UseIdea = { r: Recipe; uses: string[] };
+export type UseIdea = { r: Recipe; uses: string[]; missing: string[] }; // missing: must-have items not at home in full
 
 // Meals that use the most of what's at home, for the meals the household plans.
 export function useItUp(state: AppState, limit = 6): UseIdea[] {
@@ -39,16 +39,18 @@ export function useItUp(state: AppState, limit = 6): UseIdea[] {
   for (const r of RECIPES) {
     if (!eligible(r, state)) continue;
     let score = 0;
-    const uses: string[] = [];
-    for (const [iid, q] of ingr(r, state)) {
+    const uses: string[] = [], missing: string[] = [];
+    for (const [iid, q, opt] of ingr(r, state)) {
       const have = p[iid] ?? 0;
+      if (!opt && have < q * k - 1e-6) missing.push(iid);
       if (have <= 0) continue;
       uses.push(iid);
       score += Math.min(1, have / Math.max(1e-6, q * k)); // share of this ingredient covered
     }
-    if (uses.length) out.push({ r, uses, score: score + r.a * 0.01 });
+    // Meals you can make now come first, then ones short a single item.
+    if (uses.length) out.push({ r, uses, missing, score: score + (missing.length === 0 ? 3 : missing.length === 1 ? 1 : 0) + r.a * 0.01 });
   }
-  return out.sort((a, b) => b.score - a.score).slice(0, limit).map(({ r, uses }) => ({ r, uses }));
+  return out.sort((a, b) => b.score - a.score).slice(0, limit).map(({ r, uses, missing }) => ({ r, uses, missing }));
 }
 
 // Put a meal on the plan: the first day whose slot isn't already chosen by hand.

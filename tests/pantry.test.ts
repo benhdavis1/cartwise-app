@@ -73,3 +73,18 @@ test('use-it-up ideas use the pantry and can be planned in one tap', () => {
   const r = plan(s);
   assert.ok(r.ok && r.sch[day][ideas[0].r.s] === ideas[0].r.id);
 });
+
+test('use-it-up puts meals you can make now first, and names what is missing', () => {
+  const s = sample();
+  s.settings.meals = { b: 1, l: 0, d: 0, s: 0 };
+  const k = s.settings.adults + 0.6 * s.settings.kids;
+  // Everything for scrambled eggs and toast (butter is optional), plus a little oats.
+  s.pantry = { eggs: 2 * k + 1, bread: 2 * k + 1, oats: 0.5 };
+  const ideas = useItUp(s);
+  const eggs = ideas.find((x) => x.r.id === 'b_eggs');
+  assert.ok(eggs, 'eggs and toast is an idea');
+  assert.deepEqual(eggs!.missing, []);
+  assert.equal(ideas[0].missing.length, 0, 'a meal you can make now comes first');
+  const oats = ideas.find((x) => x.r.id === 'b_oats');
+  if (oats) assert.ok(oats.missing.includes('oats') && oats.missing.includes('banana') && !oats.missing.includes('milk'));
+});

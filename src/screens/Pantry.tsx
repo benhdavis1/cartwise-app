@@ -58,12 +58,17 @@ export function UseItUpCard() {
   return (
     <Card>
       <Text style={{ fontWeight: '800', fontSize: 16 }}>Use what you have</Text>
-      <Note style={{ marginTop: 2 }}>Meals that use up your pantry. Plan one and it goes on the next open day.</Note>
-      {ideas.map(({ r, uses }) => (
+      <Note style={{ marginTop: 2 }}>Meals that use up your pantry, the ones you can make now first. Plan one and it goes on the next open day.</Note>
+      {ideas.map(({ r, uses, missing }) => (
         <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderTopWidth: 1, borderTopColor: C.line, marginTop: 6 }}>
           <View style={{ flex: 1 }}>
             <Text style={{ fontWeight: '600' }}>{r.n}</Text>
             <Note>{slotName(r.s)} · uses your {uses.map((iid) => IT[iid].n.toLowerCase()).join(', ')}</Note>
+            {missing.length === 0 ? (
+              <Text style={{ fontSize: 13, color: C.g, fontWeight: '700', marginTop: 2 }}>You have everything for this</Text>
+            ) : missing.length <= 2 ? (
+              <Text style={{ fontSize: 13, color: C.est, fontWeight: '600', marginTop: 2 }}>Just need {missing.map((iid) => IT[iid].n.toLowerCase()).join(' and ')}</Text>
+            ) : null}
           </View>
           {done[r.id] ? (
             <Note style={{ color: C.g, fontWeight: '700' }}>{done[r.id]}</Note>
