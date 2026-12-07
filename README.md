@@ -89,6 +89,10 @@ Everything Cartwise knows lives only on the phone. Under You > Back up and resto
 - It shows your list items for that store on top, so you know which coupons to look for. You tap Clip yourself; Cartwise doesn't tap anything on the store's page.
 - Automatic clipping was tried and dropped: Jewel-Osco ignores taps that don't come from a finger, and getting around that would break the store's rules.
 
+## Waitlist page
+
+`web/index.html` is a simple Cartwise landing page with a join-the-waitlist email box. It isn't live yet: see `web/README.md` for the free ways to host it and collect sign-ups.
+
 ## For developers
 
 ```
