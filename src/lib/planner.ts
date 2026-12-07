@@ -115,13 +115,17 @@ export function isLeftover(day: number, slot: string, state: AppState): boolean 
   return false;
 }
 
+// A meal marked "eating out" (or skipped): nothing is cooked or bought for it.
+export const EAT_OUT = 'out';
+
 function schedule(sel: Sel, state: AppState) {
   const out: Record<string, string | null>[] = [];
   for (let d = 0; d < state.settings.days; d++) {
     const row: Record<string, string | null> = {};
     for (const s of activeSlots(state)) {
       const lk = state.locks[d + s];
-      if (lk && RC[lk] && eligible(RC[lk], state)) row[s] = lk;
+      if (lk === EAT_OUT) row[s] = null;
+      else if (lk && RC[lk] && eligible(RC[lk], state)) row[s] = lk;
       else if (isLeftover(d, s, state) && out[d - 1]?.d) row[s] = out[d - 1].d;
       else {
         const l = sel[s] ?? [];
@@ -330,10 +334,10 @@ export function plan(state: AppState): PlanResult {
     }
   }
   const est = bk.lines.filter((l) => !l.have && l.pr.kind === 'estimate').reduce((a, l) => a + l.cost, 0);
-  const meals = state.settings.days * activeSlots(state).length;
+  const meals = sch.reduce((a, row) => a + Object.values(row).filter(Boolean).length, 0);
   return {
     ok: true, sch, lines: bk.lines, total: bk.total, ids: bc.ids, rt: bc.rt, byStore, meals,
-    perServing: bk.total / (meals * servingsPerMeal(state)),
+    perServing: meals ? bk.total / (meals * servingsPerMeal(state)) : 0,
     estimateShare: bk.total ? est / bk.total : 0,
     oneStore: allowed.map((id) => ({ id, cost: basket(need, [id], PR, state).total })).sort((a, b) => a.cost - b.cost),
     splits,

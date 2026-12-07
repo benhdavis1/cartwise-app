@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { IT, RC, RECIPES, SLOTS, type Slot } from '../data/catalog';
-import { eligible, ingr, isLeftover } from '../lib/planner';
+import { EAT_OUT, eligible, ingr, isLeftover } from '../lib/planner';
 import { useApp } from '../lib/state';
 import { Btn, Card, H2, Note, Seg } from '../components/ui';
 import { Switch } from 'react-native';
@@ -32,7 +32,7 @@ export function Meals() {
   return (
     <Screen sub="Meals">
       <Note style={{ fontSize: 13, marginBottom: 4 }}>
-        Cartwise picks meals that fit your budget and repeats a few so ingredients get used up. Tap a meal to see how to make it or swap it.
+        Cartwise picks meals that fit your budget and repeats a few so ingredients get used up. Tap a meal to see how to make it, swap it, or mark it as eating out so the list skips it.
       </Note>
       <View style={{ marginTop: 10 }}>
         <UseItUpCard />
@@ -60,25 +60,30 @@ export function Meals() {
               const id = row[s];
               const key = `${d}${s}`;
               const r = id ? RC[id] : null;
-              const locked = !!state.locks[key];
+              const out = state.locks[key] === EAT_OUT;
+              const locked = !!state.locks[key] && !out;
               const left = isLeftover(d, s, state) && r != null;
               const fav = !!(r && state.fav?.[r.id]);
               return (
                 <View key={s} style={{ borderTopWidth: i ? 1 : 0, borderTopColor: C.line, paddingVertical: 10 }}>
                   <Pressable onPress={() => { setOpen(open === key ? null : key); setPicking(null); }}>
                     <Text style={{ color: C.mute, fontSize: 12, fontWeight: '700' }}>
-                      {SLOT_NAME[s].toUpperCase()}{locked ? '  · YOUR PICK' : ''}{left ? '  · LEFTOVERS' : ''}{fav ? '  · ★' : ''}
+                      {SLOT_NAME[s].toUpperCase()}{locked ? '  · YOUR PICK' : ''}{out ? '  · OUT' : ''}{left ? '  · LEFTOVERS' : ''}{fav ? '  · ★' : ''}
                     </Text>
-                    <Text style={{ fontSize: 15, fontWeight: '600', marginTop: 2 }}>{r ? r.n : 'Nothing fits'}</Text>
-                    {r ? <Note>{left ? `From ${DAY[d - 1]}'s dinner: cook double that night. Just reheat.` : r.t ? `${r.t} min` : 'No cooking'}</Note> : null}
+                    <Text style={{ fontSize: 15, fontWeight: '600', marginTop: 2, color: out ? C.mute : C.ink }}>{out ? 'Eating out or skipping' : r ? r.n : 'Nothing fits'}</Text>
+                    {out ? <Note>Nothing to cook or buy for this one.</Note> : r ? <Note>{left ? `From ${DAY[d - 1]}'s dinner: cook double that night. Just reheat.` : r.t ? `${r.t} min` : 'No cooking'}</Note> : null}
                   </Pressable>
+                  {open === key && out && (
+                    <Btn small kind="ghost" label="Plan a meal here again" style={{ alignSelf: 'flex-start', marginTop: 8 }} onPress={() => update((x) => { delete x.locks[key]; })} />
+                  )}
                   {open === key && r && (
                     <View style={{ marginTop: 8 }}>
                       <Text style={{ lineHeight: 20 }}>{r.how}</Text>
                       <Note style={{ marginTop: 6 }}>Uses: {ingr(r, state).map(([iid]) => IT[iid].n.toLowerCase()).join(', ')}</Note>
-                      <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                      <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
                         <Btn small kind="ghost" label="Swap this meal" onPress={() => setPicking(picking === key ? null : key)} />
                         <Btn small kind="ghost" label={fav ? '★ Favorite' : '☆ Favorite'} onPress={() => update((x) => { x.fav = x.fav ?? {}; if (x.fav[r.id]) delete x.fav[r.id]; else x.fav[r.id] = 1; })} />
+                        <Btn small kind="ghost" label="Eating out" onPress={() => { update((x) => { x.locks[key] = EAT_OUT; }); setPicking(null); }} />
                         {locked && <Btn small kind="ghost" label="Let Cartwise pick" onPress={() => update((x) => { delete x.locks[key]; })} />}
                       </View>
                       {picking === key && (

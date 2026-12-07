@@ -5,7 +5,7 @@
 // Sale prices only come from a live price feed (Kroger today). Cartwise never makes up a sale:
 // with no sale prices, the same list is ranked by cost per serving instead, and says so.
 import { RECIPES, type Recipe } from '../data/catalog';
-import { allowedIds, buildPrices, eligible, ingr, leftoverDays } from './planner';
+import { allowedIds, buildPrices, EAT_OUT, eligible, ingr, leftoverDays } from './planner';
 import type { AppState, Price } from './types';
 
 export type DinnerIdea = {
@@ -52,13 +52,13 @@ export const anySales = (ideas: DinnerIdea[]) => ideas.some((i) => i.save > 0.00
 
 // Puts the picked dinners on the plan's days, in turn, replacing earlier dinner picks only.
 export function setDinners(d: AppState, picks: string[]): void {
-  for (const k of Object.keys(d.locks)) if (k.endsWith('d')) delete d.locks[k];
+  for (const k of Object.keys(d.locks)) if (k.endsWith('d') && d.locks[k] !== EAT_OUT) delete d.locks[k];
   if (!picks.length) return;
   // Leftovers nights stay leftovers of the dinner before them.
   const left = new Set(leftoverDays(d));
   let i = 0;
   for (let day = 0; day < d.settings.days; day++) {
-    if (left.has(day) && day > 0) continue;
+    if ((left.has(day) && day > 0) || d.locks[`${day}d`] === EAT_OUT) continue;
     d.locks[`${day}d`] = picks[i++ % picks.length];
   }
 }

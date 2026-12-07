@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { IT, RC, SLOTS, type Slot } from '../data/catalog';
-import { ingr, isLeftover } from '../lib/planner';
+import { EAT_OUT, ingr, isLeftover } from '../lib/planner';
 import { useNav } from '../lib/nav';
 import { useApp } from '../lib/state';
 import { dayDate, planDay } from '../lib/today';
@@ -19,8 +19,9 @@ export function TodayCard() {
   const d = planDay(state.weekStart, state.settings.days);
   if (d == null) return null;
   const row = result.sch[d] ?? {};
+  const outs = (SLOTS.map(([s]) => s) as Slot[]).filter((s) => s in row && state.locks[`${d}${s}`] === EAT_OUT);
   const slots = (SLOTS.map(([s]) => s) as Slot[]).filter((s) => row[s]);
-  if (!slots.length) return null;
+  if (!slots.length && !outs.length) return null;
   const tmr = result.sch[d + 1]?.d;
   const tmrLeft = tmr && isLeftover(d + 1, 'd', state);
   return (
@@ -52,6 +53,7 @@ export function TodayCard() {
           </View>
         );
       })}
+      {outs.length > 0 && <Note style={{ marginTop: 6 }}>Eating out: {outs.map((s) => SLOT_NAME[s].toLowerCase()).join(' and ')}.</Note>}
       {tmr && RC[tmr] && (
         <Note style={{ marginTop: 6 }}>
           Tomorrow's dinner: {RC[tmr].n}{tmrLeft ? ' (leftovers, so cook tonight\'s dinner double)' : ''}.
