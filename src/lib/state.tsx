@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { withDefaults } from './backup';
 import { defaultState } from './defaults';
 import { plan, type PlanResult } from './planner';
 import type { AppState } from './types';
@@ -24,12 +25,7 @@ export function StateProvider({ children }: { children: React.ReactNode }) {
     AsyncStorage.getItem(KEY)
       .then((raw) => {
         if (raw) {
-          const saved = JSON.parse(raw) as AppState;
-          const d = defaultState();
-          const merged: AppState = { ...d, ...saved, settings: { ...d.settings, ...saved.settings }, reminder: { ...d.reminder, ...(saved.reminder ?? {}) }, fav: saved.fav ?? {}, extras: saved.extras ?? [], pantry: saved.pantry ?? {}, trips: saved.trips ?? [], priceLog: saved.priceLog ?? {} };
-          // Phones set up before the weekly routine existed start their week today.
-          if (merged.onboarded && !merged.weekStart) merged.weekStart = new Date().toISOString();
-          setState(merged);
+          setState(withDefaults(JSON.parse(raw) as AppState));
         }
       })
       .catch(() => {})

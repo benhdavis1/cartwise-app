@@ -16,7 +16,7 @@ test('a dinner out is empty on the plan, counts one meal fewer, and the list cos
   const a = plan(s);
   s.locks['2d'] = EAT_OUT;
   const b = plan(s);
-  assert.ok(a.ok && b.ok);
+  if (!a.ok || !b.ok) throw new Error('no plan');
   assert.equal(b.sch[2].d, null);
   assert.equal(b.meals, a.meals - 1);
   assert.ok(b.total <= a.total + 0.01, `${b.total} vs ${a.total}`);
@@ -26,7 +26,7 @@ test('every meal out makes an empty list, not an error', () => {
   const s = sample();
   for (let d = 0; d < s.settings.days; d++) for (const k of ['b', 'l', 'd', 's']) s.locks[`${d}${k}`] = EAT_OUT;
   const r = plan(s);
-  assert.ok(r.ok);
+  if (!r.ok) throw new Error(r.msg);
   assert.equal(r.meals, 0);
   assert.equal(r.perServing, 0);
 });
@@ -36,7 +36,7 @@ test('a leftovers night after a dinner out gets its own dinner', () => {
   s.settings.leftNights = 1; // day 4 (index 3) is leftovers of day 3
   s.locks['2d'] = EAT_OUT;
   const r = plan(s);
-  assert.ok(r.ok);
+  if (!r.ok) throw new Error(r.msg);
   assert.ok(r.sch[3].d, 'day 4 still has a dinner');
 });
 

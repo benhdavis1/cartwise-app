@@ -13,7 +13,8 @@ import { TripForm } from './Spending';
 import { ShopMode } from './Shop';
 import { ratePrice, ratingText, recordPrice } from '../lib/prices';
 import { packsLabel } from '../lib/pantry';
-import { extraLabel, extrasCost } from '../lib/extras';
+import { extrasCost } from '../lib/extras';
+import { listText } from '../lib/shareList';
 import { ExtrasEdit } from './Extras';
 
 const CAT_ORDER = ['Produce', 'Meat and fish', 'Dairy and eggs', 'Bakery', 'Pantry', 'Frozen'];
@@ -38,22 +39,6 @@ export function ListScreen() {
   const xc = extrasCost(state);
   const gotCount = buy.filter((l) => state.got[l.iid]).length + extras.filter((x) => x.got).length;
   const itemCount = buy.length + extras.length;
-
-  const shareText = () => {
-    const parts: string[] = [`Cartwise list, ${money(result.total + xc.total)}`];
-    for (const sid of result.rt.order) {
-      const st = storeById(state.stores, sid);
-      const ls = buy.filter((l) => l.sid === sid);
-      if (!st || !ls.length) continue;
-      parts.push('', `${st.name} (${money(result.byStore[sid] ?? 0)})`);
-      for (const l of ls) parts.push(`- ${l.pk > 1 ? l.pk + ' x ' : ''}${l.pr.lb}  ${money(l.cost)}`);
-    }
-    if (extras.length) {
-      parts.push('', 'Also');
-      for (const x of extras) parts.push(`- ${extraLabel(x)}${x.p != null ? `  ${money(x.p * x.qty)}` : ''}`);
-    }
-    return parts.join('\n');
-  };
 
   const row = (l: Line) => {
     const key = l.sid + l.iid;
@@ -146,7 +131,7 @@ export function ListScreen() {
           <Text style={{ fontWeight: '800' }}>{money(result.total + xc.total)}</Text> · {gotCount} of {itemCount} in the cart
         </Text>
         {gotCount > 0 && <Btn small kind="ghost" label="Uncheck all" onPress={() => update((d) => { d.got = {}; for (const x of d.extras ?? []) delete x.got; })} />}
-        <Btn small kind="ghost" label="Share" onPress={() => { Share.share({ message: shareText() }).catch(() => {}); }} />
+        <Btn small label="Send list" onPress={() => { Share.share({ message: listText(state, result) }).catch(() => {}); }} />
       </View>
       <Btn kind="lime" label="Start shopping" onPress={() => setShopping(true)} style={{ marginTop: 8 }} />
       <Modal visible={shopping} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setShopping(false)}>

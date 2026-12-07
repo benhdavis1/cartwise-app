@@ -11,6 +11,7 @@ import { DislikesPick, Fold, FavoritesPick, LocationEdit, ReminderPick, StaplesP
 import { reminderLabel } from '../lib/reminder';
 import { cancelWeekly } from '../lib/device';
 import { PantryEdit } from './Pantry';
+import { BackupEdit } from './Backup';
 import { RC } from '../data/catalog';
 
 export function You() {
@@ -106,6 +107,11 @@ export function You() {
           <Note>Same meals plans that week's meals again, priced with today's prices.</Note>
         </>
       )}
+
+      <H2>Back up</H2>
+      <Fold title="Back up and restore" sub="Keep a copy of your setup, prices and history">
+        <BackupEdit />
+      </Fold>
 
       <H2>About</H2>
       <Note style={{ fontSize: 13 }}>
