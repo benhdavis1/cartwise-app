@@ -100,6 +100,21 @@ export const activeSlots = (s: AppState) => SLOTS.filter(([k]) => s.settings.mea
 const OFF: Record<Slot, number> = { b: 0, l: 1, d: 2, s: 3 };
 
 type Sel = Partial<Record<Slot, string[]>>;
+// Cook once, eat twice. Leftovers nights repeat the night before's dinner (cooked double), spread
+// through the week; "lunch is last night's dinner" packs the rest for the next day's lunch.
+const LEFT_DAYS: Record<number, number[]> = { 0: [], 1: [3], 2: [2, 5], 3: [1, 3, 5] };
+export function leftoverDays(state: AppState): number[] {
+  return (LEFT_DAYS[state.settings.leftNights ?? 0] ?? []).filter((d) => d < state.settings.days);
+}
+// Whether this day's meal is planned as leftovers of the previous day's dinner (a meal picked by
+// hand always wins).
+export function isLeftover(day: number, slot: string, state: AppState): boolean {
+  if (day < 1 || !state.settings.meals.d || state.locks[day + slot]) return false;
+  if (slot === 'd') return leftoverDays(state).includes(day);
+  if (slot === 'l') return !!state.settings.lunchLeft;
+  return false;
+}
+
 function schedule(sel: Sel, state: AppState) {
   const out: Record<string, string | null>[] = [];
   for (let d = 0; d < state.settings.days; d++) {
@@ -107,6 +122,7 @@ function schedule(sel: Sel, state: AppState) {
     for (const s of activeSlots(state)) {
       const lk = state.locks[d + s];
       if (lk && RC[lk] && eligible(RC[lk], state)) row[s] = lk;
+      else if (isLeftover(d, s, state) && out[d - 1]?.d) row[s] = out[d - 1].d;
       else {
         const l = sel[s] ?? [];
         row[s] = l.length ? l[(d + OFF[s] + (state.week ?? 0)) % l.length] : null;

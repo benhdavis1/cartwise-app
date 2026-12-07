@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { IT, RC, RECIPES, SLOTS, type Slot } from '../data/catalog';
-import { eligible, ingr } from '../lib/planner';
+import { eligible, ingr, isLeftover } from '../lib/planner';
 import { useApp } from '../lib/state';
-import { Btn, Card, H2, Note } from '../components/ui';
+import { Btn, Card, H2, Note, Seg } from '../components/ui';
+import { Switch } from 'react-native';
 import { C } from '../components/theme';
 import { SaleDinners } from './SaleDinners';
 import { UseItUpCard } from './Pantry';
@@ -35,6 +36,17 @@ export function Meals() {
         <UseItUpCard />
         <SaleDinners />
       </View>
+      <Card>
+        <Text style={{ fontWeight: '800', fontSize: 16 }}>Less cooking</Text>
+        <Note style={{ marginTop: 2, marginBottom: 10 }}>Cook once, eat twice. Leftovers nights repeat the night before's dinner, cooked double, so the list stays about the same and you cook less.</Note>
+        <Seg options={[[0, 'No leftovers'], [1, '1 night'], [2, '2 nights'], [3, '3 nights']]} value={state.settings.leftNights ?? 0} onChange={(v) => update((x) => { x.settings.leftNights = v; })} />
+        {!!state.settings.meals.l && !!state.settings.meals.d && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}>
+            <Text style={{ flex: 1, fontWeight: '600' }}>Lunch is last night's dinner</Text>
+            <Switch value={!!state.settings.lunchLeft} onValueChange={(v) => update((x) => { x.settings.lunchLeft = v; })} trackColor={{ true: C.g }} />
+          </View>
+        )}
+      </Card>
       {lockCount > 0 && (
         <Btn kind="ghost" small label={`Clear my ${lockCount} picks`} onPress={() => update((d) => { d.locks = {}; })} style={{ alignSelf: 'flex-start', marginTop: 8 }} />
       )}
@@ -47,14 +59,16 @@ export function Meals() {
               const key = `${d}${s}`;
               const r = id ? RC[id] : null;
               const locked = !!state.locks[key];
+              const left = isLeftover(d, s, state) && r != null;
+              const fav = !!(r && state.fav?.[r.id]);
               return (
                 <View key={s} style={{ borderTopWidth: i ? 1 : 0, borderTopColor: C.line, paddingVertical: 10 }}>
                   <Pressable onPress={() => { setOpen(open === key ? null : key); setPicking(null); }}>
                     <Text style={{ color: C.mute, fontSize: 12, fontWeight: '700' }}>
-                      {SLOT_NAME[s].toUpperCase()}{locked ? '  · YOUR PICK' : ''}
+                      {SLOT_NAME[s].toUpperCase()}{locked ? '  · YOUR PICK' : ''}{left ? '  · LEFTOVERS' : ''}{fav ? '  · ★' : ''}
                     </Text>
                     <Text style={{ fontSize: 15, fontWeight: '600', marginTop: 2 }}>{r ? r.n : 'Nothing fits'}</Text>
-                    {r ? <Note>{r.t ? `${r.t} min` : 'No cooking'}</Note> : null}
+                    {r ? <Note>{left ? `From ${DAY[d - 1]}'s dinner: cook double that night. Just reheat.` : r.t ? `${r.t} min` : 'No cooking'}</Note> : null}
                   </Pressable>
                   {open === key && r && (
                     <View style={{ marginTop: 8 }}>
@@ -62,6 +76,7 @@ export function Meals() {
                       <Note style={{ marginTop: 6 }}>Uses: {ingr(r, state).map(([iid]) => IT[iid].n.toLowerCase()).join(', ')}</Note>
                       <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
                         <Btn small kind="ghost" label="Swap this meal" onPress={() => setPicking(picking === key ? null : key)} />
+                        <Btn small kind="ghost" label={fav ? '★ Favorite' : '☆ Favorite'} onPress={() => update((x) => { x.fav = x.fav ?? {}; if (x.fav[r.id]) delete x.fav[r.id]; else x.fav[r.id] = 1; })} />
                         {locked && <Btn small kind="ghost" label="Let Cartwise pick" onPress={() => update((x) => { delete x.locks[key]; })} />}
                       </View>
                       {picking === key && (

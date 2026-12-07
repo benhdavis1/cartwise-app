@@ -37,6 +37,8 @@ export type Settings = {
   objective: 'cheapest' | 'balanced';
   timeValue: number;
   costco: boolean;
+  leftNights?: number; // dinners a week that are the night before's leftovers (0-3)
+  lunchLeft?: boolean; // lunch is last night's dinner, packed
 };
 
 export type AppState = {
