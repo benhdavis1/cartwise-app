@@ -13,6 +13,7 @@ import { BudgetPicker, Ring, Screen, StoreLine, storeById } from './parts';
 import { NewWeekCard } from './NewWeek';
 import { SpendingCard } from './Spending';
 import { TodayCard } from './Today';
+import { SavingsCard } from './Savings';
 
 export function Home() {
   const { state, result, update } = useApp();
@@ -71,6 +72,7 @@ export function Home() {
 
       <TodayCard />
       <SpendingCard />
+      <SavingsCard />
 
       {r.estimateShare > 0.05 && (
         <View style={{ backgroundColor: C.ebg, borderRadius: 14, padding: 12, marginBottom: 14 }}>

@@ -63,6 +63,10 @@ Every price is labeled:
 
 Cartwise plans meals with a fixed set of groceries it can price. Anything else goes under "Your own items" on the List: type a name, add a price if you know it, and switch on "Every week" for things you always buy. Cartwise guesses the aisle from the name (you can change it), shows them in shopping mode at every store, counts priced ones in the total and on Home, and keeps every-week items when a new week starts. They don't get store prices, since there's no price feed for them.
 
+### Savings report
+
+Home shows what Cartwise saved this week, this month and since you started, counted from three things it can show: sale prices (regular minus sale, per pack), food already at home that the meals use (what it would cost to buy again), and splitting the trip across stores (against the same list at the single cheapest store). Being under or over budget is shown separately. Where store prices are estimates, so are the savings. A week is added to the running total when you tap Start next week.
+
 ### Back up and restore
 
 Everything Cartwise knows lives only on the phone. Under You > Back up and restore, "Save a backup" sends it all as text (save it to Notes or email it to yourself); pasting it back restores it after a reinstall or on a new phone.

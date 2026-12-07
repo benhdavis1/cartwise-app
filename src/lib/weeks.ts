@@ -3,6 +3,7 @@
 import { IT } from '../data/catalog';
 import { thisWeekTrips } from './budget';
 import { rollExtras } from './extras';
+import { bankSavings } from './savings';
 import type { PlanResult } from './planner';
 import type { AppState, Week } from './types';
 
@@ -20,6 +21,7 @@ export function closeWeek(d: AppState, r: PlanResult, now = new Date()): void {
     meals,
     budget: d.settings.budget,
   };
+  wk.saved = bankSavings(d, r, wk.at);
   const spent = thisWeekTrips(d, now);
   if (spent.length) wk.spent = Math.round(spent.reduce((a, t) => a + t.amount, 0) * 100) / 100;
   d.weeks = [wk, ...(d.weeks ?? [])].slice(0, KEEP);

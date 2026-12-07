@@ -62,6 +62,7 @@ export type AppState = {
   extras: Extra[]; // your own items, beyond the groceries Cartwise plans with
   reminder: Reminder; // weekly "plan this week's list" reminder
   weekStart?: string; // ISO time the current week was started
+  lifetime?: { saved: Saved; weeks: number; since: string }; // running savings total, all closed weeks
   clipLog: Record<string, { at: string; clipped: number }>; // by chain key (unused since auto-clip was dropped)
   clipIntroSeen: boolean;
 };
@@ -75,7 +76,11 @@ export type Week = {
   meals: Record<string, string>; // day + slot -> recipe id, to plan the same meals again
   spent?: number; // total of the trips logged that week, if any
   budget?: number; // the weekly budget at the time
+  saved?: Saved; // what the plan saved that week (see lib/savings)
 };
+
+// Money saved, by where it came from.
+export type Saved = { sale: number; pantry: number; stores: number };
 
 // An item you added yourself. p is your price for one (optional), every means it comes back each week.
 export type Extra = { id: string; n: string; c: string; qty: number; p?: number; every?: 1; got?: 1 };
