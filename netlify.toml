@@ -1,0 +1,7 @@
+# Netlify hosts only the waitlist page in web/. The phone app isn't built here.
+# With the base set to web/, Netlify skips a deploy when nothing in web/ changed,
+# so app updates don't use up deploys.
+[build]
+  base = "web"
+  publish = "."
+  command = "echo Waitlist page, nothing to build"

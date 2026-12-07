@@ -91,7 +91,7 @@ Everything Cartwise knows lives only on the phone. Under You > Back up and resto
 
 ## Waitlist page
 
-`web/index.html` is a simple Cartwise landing page with a join-the-waitlist email box. It isn't live yet: see `web/README.md` for the free ways to host it and collect sign-ups.
+`web/index.html` is a simple Cartwise landing page with a join-the-waitlist email box. It's set up for Netlify, which hosts it and keeps the sign-ups for free: see `web/README.md` for the one-time steps.
 
 ## For developers
 

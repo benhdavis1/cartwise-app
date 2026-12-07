@@ -136,10 +136,9 @@
 <div class="wrap"><footer>© 2026 Cartwise. Prices in the app come from store websites and price feeds and may differ in store.</footer></div>
 
 <script>
-  // Where sign-ups go. Empty until a free form service is picked (see web/README.md).
-  // Formspree: paste the form address it gives you, like 'https://formspree.io/f/abcd1234'.
-  // Netlify (when Netlify hosts this page): use '/'.
-  var FORM_ENDPOINT = '';
+  // Where sign-ups go. Netlify hosts this page and keeps the sign-ups (Netlify Forms), so the
+  // form posts to the page itself. On any other host this would need a form service's address.
+  var FORM_ENDPOINT = '/';
 
   document.querySelectorAll('form.join').forEach(function (f) {
     f.addEventListener('submit', function (e) {

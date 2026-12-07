@@ -2,18 +2,18 @@
 
 `index.html` is a one-page site with a "Join the waitlist" email box. It's plain HTML with no build step, separate from the app (the app never loads it).
 
-## It isn't live yet
+## Going live on Netlify
 
-Two things are still needed, and both are free:
+The page is set up for Netlify, which hosts it free and keeps the sign-ups (Netlify Forms). `netlify.toml` at the top of the repo tells Netlify to publish only this folder, with nothing to build, and to skip deploys when only the app changed.
 
-1. **Somewhere to host the page** so it has a web address.
-2. **Somewhere to keep the emails** people type in.
+One-time steps in Netlify (signed in):
 
-Until a sign-up service is set, the form checks the email and says sign-ups aren't open yet. Nothing is sent anywhere.
+1. **Add new project > Import an existing project > GitHub**, pick **cartwise-app**, and press **Deploy**. The settings fill themselves in from `netlify.toml`. If cartwise-app isn't listed, use the link there to let Netlify see that repo on GitHub.
+2. In the new project, open **Forms** and turn on **form detection**.
+3. Open **Deploys** and run **Trigger deploy** once, so Netlify finds the waitlist form.
 
-## Free ways to do it
+Optional: rename the project to get an address like cartwise.netlify.app, and under **Notifications** add an email alert for each new sign-up.
 
-- **Netlify (one free account does both).** Netlify hosts the page and collects the form, because the form is already marked for Netlify. Sign-ups show in Netlify's dashboard and can be emailed to you. Set `FORM_ENDPOINT = '/'` in `index.html`.
-- **GitHub Pages plus Formspree (two free pieces).** GitHub Pages hosts it from this public repo; you turn it on in the repo's Settings > Pages. A free Formspree account collects sign-ups and emails them to you. It allows about 50 a month on the free plan. Paste the Formspree form address into `FORM_ENDPOINT`.
+Sign-ups then show under **Forms > waitlist**. Before then, the form says it didn't go through.
 
-Either way, a short privacy line ("we only use your email to tell you when Cartwise is ready") is already on the page. If emails are later sent in bulk, they need an unsubscribe link.
+A short privacy line is on the page. If emails are later sent in bulk, they need an unsubscribe link.
