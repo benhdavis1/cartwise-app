@@ -10,6 +10,7 @@ import { Screen, StoreLine, storeById } from './parts';
 import { PantryEdit } from './Pantry';
 import { Fold } from './Setup';
 import { TripForm } from './Spending';
+import { ScanReceiptButton } from './Receipt';
 import { ShopMode } from './Shop';
 import { ratePrice, ratingText, recordPrice } from '../lib/prices';
 import { packsLabel } from '../lib/pantry';
@@ -222,6 +223,10 @@ export function ListScreen() {
       <Card>
         <Text style={{ fontWeight: '700', marginBottom: 8 }}>Log what you paid</Text>
         <TripForm />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
+          <Note style={{ flex: 1 }}>Or scan the receipt to save each price too.</Note>
+          <ScanReceiptButton />
+        </View>
         <Note style={{ marginTop: 6, marginBottom: 12 }}>Your trips show on Home against the budget.</Note>
         <Note>Start next week to save this one, clear the check marks, keep your every-week items, move leftovers into your pantry and plan new meals with today's prices. Past weeks are under You.</Note>
         <Btn small label="Start next week" style={{ alignSelf: 'flex-start', marginTop: 10 }} onPress={() =>

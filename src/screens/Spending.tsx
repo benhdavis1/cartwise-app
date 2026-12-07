@@ -6,6 +6,7 @@ import { useApp } from '../lib/state';
 import { Btn, Card, Chip, Note } from '../components/ui';
 import { C, money, money0 } from '../components/theme';
 import { storeById } from './parts';
+import { ScanReceiptButton } from './Receipt';
 
 const short = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
@@ -77,7 +78,12 @@ export function SpendingCard() {
     <Card>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <Text style={{ fontWeight: '800', fontSize: 16, flex: 1 }}>What you've spent</Text>
-        {!logging && <Btn small label="Log a trip" onPress={() => setLogging(true)} />}
+        {!logging && (
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            <ScanReceiptButton label="Scan receipt" />
+            <Btn small label="Log a trip" onPress={() => setLogging(true)} />
+          </View>
+        )}
       </View>
       {trips.length ? (
         <>

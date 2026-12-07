@@ -67,7 +67,19 @@ Cartwise plans meals with a fixed set of groceries it can price. Anything else g
 
 Home shows what Cartwise saved this week, this month and since you started, counted from three things it can show: sale prices (regular minus sale, per pack), food already at home that the meals use (what it would cost to buy again), and splitting the trip across stores (against the same list at the single cheapest store). Being under or over budget is shown separately. Where store prices are estimates, so are the savings. A week is added to the running total when you tap Start next week.
 
-### Aisle order per store
+### Scan a receipt
+
+**Scan receipt** on Home's "What you've spent" card (or at the bottom of the List) reads a Jewel-Osco or Trader Joe's receipt, or most others:
+
+1. Take a photo of the receipt.
+2. In Photos, press and hold on the words, tap **Select All**, then **Copy**. (This is the iPhone's free Live Text; nothing is sent anywhere.)
+3. Paste it into the box and tap **Read receipt**.
+4. Check the matches: tap **Change** to pick a different item or skip a line, and fix any price from a different pack size.
+5. Save. The prices become yours for that store (the planner uses them), they go in the Price book, and the total is logged to your budget.
+
+The reading handles store savings lines, "2 @ 1.25" quantities and "lb @ /lb" weights. It hasn't been tried on a real receipt photo yet.
+
+## Aisle order per store
 
 In shopping mode, **Aisle order at (store) > Change** lets you move aisles up or down to match how you walk that store. It's saved for that store only, and the List and the texted list follow it too. **Back to the usual order** undoes it.
 
