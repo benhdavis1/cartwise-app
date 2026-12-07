@@ -2,6 +2,7 @@
 // and notice what the household buys every week so it can become a staple.
 import { IT } from '../data/catalog';
 import { thisWeekTrips } from './budget';
+import { rollExtras } from './extras';
 import type { PlanResult } from './planner';
 import type { AppState, Week } from './types';
 
@@ -23,6 +24,7 @@ export function closeWeek(d: AppState, r: PlanResult, now = new Date()): void {
   if (spent.length) wk.spent = Math.round(spent.reduce((a, t) => a + t.amount, 0) * 100) / 100;
   d.weeks = [wk, ...(d.weeks ?? [])].slice(0, KEEP);
   rollPantry(d, r);
+  rollExtras(d);
   d.week = (d.week ?? 0) + 1;
   d.got = {};
   d.have = {};
@@ -35,7 +37,7 @@ export function closeWeek(d: AppState, r: PlanResult, now = new Date()): void {
 export function startNewWeek(d: AppState, r: PlanResult | null, mode: 'fresh' | 'same', now = new Date()): void {
   const last = d.weeks?.[0];
   if (r && r.ok) closeWeek(d, r, now);
-  else { d.got = {}; d.have = {}; d.locks = {}; d.week = (d.week ?? 0) + 1; }
+  else { d.got = {}; d.have = {}; d.locks = {}; d.week = (d.week ?? 0) + 1; rollExtras(d); }
   d.weekStart = now.toISOString();
   const src = r && r.ok ? d.weeks[0] : last;
   if (mode === 'same' && src) repeatWeek(d, src);

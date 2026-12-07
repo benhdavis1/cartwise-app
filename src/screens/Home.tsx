@@ -6,6 +6,7 @@ import { clipTargetFor } from '../lib/clip';
 import { useNav } from '../lib/nav';
 import { planCheckedOnly } from '../lib/planner';
 import { useApp } from '../lib/state';
+import { extrasCost } from '../lib/extras';
 import { Btn, Card, H2, Note } from '../components/ui';
 import { C, money, money0 } from '../components/theme';
 import { BudgetPicker, Ring, Screen, StoreLine, storeById } from './parts';
@@ -42,7 +43,8 @@ export function Home() {
     );
 
   const r = result;
-  const left = st.budget - r.total;
+  const xc = extrasCost(state);
+  const left = st.budget - r.total - xc.total;
   const over = left < 0;
   const people = st.adults + st.kids;
   const order = r.rt.order.map((id) => storeById(state.stores, id)!).filter(Boolean);
@@ -54,14 +56,14 @@ export function Home() {
     <Screen sub={where}>
       <NewWeekCard />
       <View style={{ backgroundColor: C.g, borderRadius: 24, padding: 20, flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 14 }}>
-        <Ring spent={r.total} budget={st.budget} />
+        <Ring spent={r.total + xc.total} budget={st.budget} />
         <View style={{ flex: 1 }}>
           <Text style={{ color: C.lime, fontWeight: '700', fontSize: 13 }}>THIS {st.days === 7 ? 'WEEK' : `${st.days}-DAY PLAN`}</Text>
           <Text style={{ color: '#fff', fontSize: 22, fontWeight: '800', marginTop: 4, letterSpacing: -0.4 }}>
             {over ? `${money(-left)} over` : `${money(left)} left`}
           </Text>
           <Text style={{ color: 'rgba(255,255,255,0.8)', marginTop: 6, lineHeight: 19 }}>
-            {r.meals} meals for {people} {people === 1 ? 'person' : 'people'}, about {money(r.perServing)} a serving.
+            {r.meals} meals for {people} {people === 1 ? 'person' : 'people'}, about {money(r.perServing)} a serving.{xc.total > 0 ? ` Includes ${money(xc.total)} of your own items.` : ''}
           </Text>
         </View>
       </View>

@@ -12,6 +12,7 @@ import { Btn, Card, Chip, Note } from '../components/ui';
 import { C, money } from '../components/theme';
 import { CAT_ORDER } from './Setup';
 import { storeById } from './parts';
+import { ExtrasShop } from './Extras';
 
 const num = (t: string) => parseFloat(t.replace(/[^0-9.]/g, ''));
 
@@ -157,7 +158,8 @@ export function ShopMode({ onClose }: { onClose: () => void }) {
             </View>
           );
         })}
-        {!lines.length && <Note style={{ fontSize: 14 }}>Nothing to buy at this store.</Note>}
+        {!lines.length && <Note style={{ fontSize: 14 }}>Nothing from the plan to buy at this store.</Note>}
+        <ExtrasShop cats={CAT_ORDER} />
 
         <Card>
           <Text style={{ fontWeight: '800', fontSize: 16 }}>Done at {st?.name ?? 'this store'}?</Text>

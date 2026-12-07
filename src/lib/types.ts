@@ -59,6 +59,7 @@ export type AppState = {
   trips: Trip[]; // what was actually paid, newest first
   pantry: Record<string, number>; // item id -> units at home (in the item's own unit, like eggs or cups)
   fav: Record<string, 1>; // favorite recipe ids: planned more often when the budget allows
+  extras: Extra[]; // your own items, beyond the groceries Cartwise plans with
   reminder: Reminder; // weekly "plan this week's list" reminder
   weekStart?: string; // ISO time the current week was started
   clipLog: Record<string, { at: string; clipped: number }>; // by chain key (unused since auto-clip was dropped)
@@ -75,6 +76,9 @@ export type Week = {
   spent?: number; // total of the trips logged that week, if any
   budget?: number; // the weekly budget at the time
 };
+
+// An item you added yourself. p is your price for one (optional), every means it comes back each week.
+export type Extra = { id: string; n: string; c: string; qty: number; p?: number; every?: 1; got?: 1 };
 
 // One shopping trip the shopper logged: where and how much they actually paid.
 export type Trip = { id: string; at: string; store: string; amount: number };

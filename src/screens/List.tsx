@@ -13,6 +13,8 @@ import { TripForm } from './Spending';
 import { ShopMode } from './Shop';
 import { ratePrice, ratingText, recordPrice } from '../lib/prices';
 import { packsLabel } from '../lib/pantry';
+import { extraLabel, extrasCost } from '../lib/extras';
+import { ExtrasEdit } from './Extras';
 
 const CAT_ORDER = ['Produce', 'Meat and fish', 'Dairy and eggs', 'Bakery', 'Pantry', 'Frozen'];
 
@@ -32,16 +34,23 @@ export function ListScreen() {
 
   const buy = result.lines.filter((l) => !l.have);
   const have = result.lines.filter((l) => l.have);
-  const gotCount = buy.filter((l) => state.got[l.iid]).length;
+  const extras = state.extras ?? [];
+  const xc = extrasCost(state);
+  const gotCount = buy.filter((l) => state.got[l.iid]).length + extras.filter((x) => x.got).length;
+  const itemCount = buy.length + extras.length;
 
   const shareText = () => {
-    const parts: string[] = [`Cartwise list, ${money(result.total)}`];
+    const parts: string[] = [`Cartwise list, ${money(result.total + xc.total)}`];
     for (const sid of result.rt.order) {
       const st = storeById(state.stores, sid);
       const ls = buy.filter((l) => l.sid === sid);
       if (!st || !ls.length) continue;
       parts.push('', `${st.name} (${money(result.byStore[sid] ?? 0)})`);
       for (const l of ls) parts.push(`- ${l.pk > 1 ? l.pk + ' x ' : ''}${l.pr.lb}  ${money(l.cost)}`);
+    }
+    if (extras.length) {
+      parts.push('', 'Also');
+      for (const x of extras) parts.push(`- ${extraLabel(x)}${x.p != null ? `  ${money(x.p * x.qty)}` : ''}`);
     }
     return parts.join('\n');
   };
@@ -134,9 +143,9 @@ export function ListScreen() {
     <Screen sub="Shopping list">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
         <Text style={{ flex: 1, fontSize: 15 }}>
-          <Text style={{ fontWeight: '800' }}>{money(result.total)}</Text> · {gotCount} of {buy.length} in the cart
+          <Text style={{ fontWeight: '800' }}>{money(result.total + xc.total)}</Text> · {gotCount} of {itemCount} in the cart
         </Text>
-        {gotCount > 0 && <Btn small kind="ghost" label="Uncheck all" onPress={() => update((d) => { d.got = {}; })} />}
+        {gotCount > 0 && <Btn small kind="ghost" label="Uncheck all" onPress={() => update((d) => { d.got = {}; for (const x of d.extras ?? []) delete x.got; })} />}
         <Btn small kind="ghost" label="Share" onPress={() => { Share.share({ message: shareText() }).catch(() => {}); }} />
       </View>
       <Btn kind="lime" label="Start shopping" onPress={() => setShopping(true)} style={{ marginTop: 8 }} />
@@ -165,6 +174,11 @@ export function ListScreen() {
           </View>
         );
       })}
+
+      <H2>Your own items</H2>
+      <Card style={{ paddingBottom: 14 }}>
+        <ExtrasEdit />
+      </Card>
 
       <H2>At home</H2>
       <Fold title="Pantry" sub={pantryIds.length ? pantryIds.map((iid) => `${IT[iid].n} (${packsLabel(iid, state.pantry[iid])})`).join(', ') : "Nothing yet. Add what's at home and the list gets shorter."}>
@@ -224,7 +238,7 @@ export function ListScreen() {
         <Text style={{ fontWeight: '700', marginBottom: 8 }}>Log what you paid</Text>
         <TripForm />
         <Note style={{ marginTop: 6, marginBottom: 12 }}>Your trips show on Home against the budget.</Note>
-        <Note>Start next week to save this one, clear the check marks, move leftovers into your pantry and plan new meals with today's prices. Past weeks are under You.</Note>
+        <Note>Start next week to save this one, clear the check marks, keep your every-week items, move leftovers into your pantry and plan new meals with today's prices. Past weeks are under You.</Note>
         <Btn small label="Start next week" style={{ alignSelf: 'flex-start', marginTop: 10 }} onPress={() =>
           Alert.alert('Start next week?', `This week (${money(result.total)}) is saved under You, and the list starts fresh.`, [
             { text: 'Cancel', style: 'cancel' },
