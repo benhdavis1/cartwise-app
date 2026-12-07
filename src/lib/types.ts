@@ -53,6 +53,7 @@ export type AppState = {
   staples: Record<string, number>; // item id -> packs bought every week, whatever the meals
   weeks: Week[]; // past weeks, newest first
   week: number; // how many weeks have been started; rotates the meal order
+  priceLog: Record<string, { p: number; at: string; store: string }[]>; // shelf prices you typed, per item, newest first
   trips: Trip[]; // what was actually paid, newest first
   pantry: Record<string, number>; // item id -> units at home (in the item's own unit, like eggs or cups)
   fav: Record<string, 1>; // favorite recipe ids: planned more often when the budget allows

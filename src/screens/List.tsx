@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, Share, Text, TextInput, View } from 'react-native';
+import { Alert, Modal, Pressable, Share, Text, TextInput, View } from 'react-native';
 import { IT, ITEMS } from '../data/catalog';
 import { closeWeek } from '../lib/weeks';
 import type { Line } from '../lib/planner';
@@ -10,6 +10,8 @@ import { Screen, StoreLine, storeById } from './parts';
 import { PantryEdit } from './Pantry';
 import { Fold } from './Setup';
 import { TripForm } from './Spending';
+import { ShopMode } from './Shop';
+import { ratePrice, ratingText, recordPrice } from '../lib/prices';
 import { packsLabel } from '../lib/pantry';
 
 const CAT_ORDER = ['Produce', 'Meat and fish', 'Dairy and eggs', 'Bakery', 'Pantry', 'Frozen'];
@@ -19,6 +21,7 @@ export function ListScreen() {
   const [open, setOpen] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [addingStaple, setAddingStaple] = useState(false);
+  const [shopping, setShopping] = useState(false);
 
   if (!result || !result.ok)
     return (
@@ -100,6 +103,7 @@ export function ListScreen() {
                   const v = parseFloat(draft.replace(/[^0-9.]/g, ''));
                   update((d) => {
                     d.userPrices[l.sid] = d.userPrices[l.sid] ?? {};
+                    if (Number.isFinite(v) && v > 0) recordPrice(d, l.iid, storeById(d.stores, l.sid)?.name ?? '', (v / l.pr.u) * it.u);
                     if (Number.isFinite(v) && v > 0) d.userPrices[l.sid][l.iid] = Math.round(v * 100) / 100;
                     else delete d.userPrices[l.sid][l.iid];
                   });
@@ -107,6 +111,11 @@ export function ListScreen() {
                 {userP != null && <Btn small kind="ghost" label="Clear" onPress={() => { setDraft(''); update((d) => { delete d.userPrices[l.sid]?.[l.iid]; }); }} />}
               </View>
             )}
+            {!l.have && (() => {
+              const v = parseFloat(draft.replace(/[^0-9.]/g, ''));
+              const rt = v > 0 ? ratePrice(state, l.iid, v, l.pr.u) : null;
+              return rt ? <Text style={{ fontWeight: '700', color: rt.kind === 'low' ? C.g : rt.kind === 'high' ? C.warn : C.mute }}>{ratingText(rt)}</Text> : null;
+            })()}
             <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
               {!l.pantry && <Btn small kind="ghost" label={l.have ? 'I need to buy it' : 'I already have it'} onPress={() => update((d) => { if (d.have[l.iid]) delete d.have[l.iid]; else d.have[l.iid] = 1; })} />}
               <Btn small kind="ghost" label="Never use this" onPress={() => { setOpen(null); update((d) => { d.avoid[l.iid] = 1; }); }} />
@@ -128,8 +137,12 @@ export function ListScreen() {
           <Text style={{ fontWeight: '800' }}>{money(result.total)}</Text> · {gotCount} of {buy.length} in the cart
         </Text>
         {gotCount > 0 && <Btn small kind="ghost" label="Uncheck all" onPress={() => update((d) => { d.got = {}; })} />}
-        <Btn small label="Share" onPress={() => { Share.share({ message: shareText() }).catch(() => {}); }} />
+        <Btn small kind="ghost" label="Share" onPress={() => { Share.share({ message: shareText() }).catch(() => {}); }} />
       </View>
+      <Btn kind="lime" label="Start shopping" onPress={() => setShopping(true)} style={{ marginTop: 8 }} />
+      <Modal visible={shopping} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setShopping(false)}>
+        {shopping && <ShopMode onClose={() => setShopping(false)} />}
+      </Modal>
 
       {result.rt.order.map((sid) => {
         const st = storeById(state.stores, sid);
