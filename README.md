@@ -67,7 +67,11 @@ Cartwise plans meals with a fixed set of groceries it can price. Anything else g
 
 Home shows what Cartwise saved this week, this month and since you started, counted from three things it can show: sale prices (regular minus sale, per pack), food already at home that the meals use (what it would cost to buy again), and splitting the trip across stores (against the same list at the single cheapest store). Being under or over budget is shown separately. Where store prices are estimates, so are the savings. A week is added to the running total when you tap Start next week.
 
-### Back up and restore
+### Price book
+
+Under **You > Prices > Price book**: every shelf price you typed on the List or in shopping mode, item by item. Each item shows the last price and store, the low and high, and which store is usually cheapest once two stores have prices. Tap an item to see each price, or remove one you typed by mistake. Prices stay on the phone.
+
+## Back up and restore
 
 Everything Cartwise knows lives only on the phone. Under You > Back up and restore, "Save a backup" sends it all as text (save it to Notes or email it to yourself); pasting it back restores it after a reinstall or on a new phone.
 

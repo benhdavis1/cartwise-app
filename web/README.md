@@ -17,3 +17,7 @@ Optional: rename the project to get an address like cartwise.netlify.app, and un
 Sign-ups then show under **Forms > waitlist**. Before then, the form says it didn't go through.
 
 A short privacy line is on the page. If emails are later sent in bulk, they need an unsubscribe link.
+
+## Link previews
+
+`index.html` has Open Graph and Twitter tags, and `share.png` (1200 x 630) is the picture that shows when the link is texted or posted. They point at https://getcartwise.netlify.app/. If the site moves to its own domain, change the four addresses that start with that.

@@ -12,6 +12,8 @@ import { reminderLabel } from '../lib/reminder';
 import { cancelWeekly } from '../lib/device';
 import { PantryEdit } from './Pantry';
 import { BackupEdit } from './Backup';
+import { PriceBookView, priceBookSub } from './PriceBook';
+import { priceBook } from '../lib/priceBook';
 import { RC } from '../data/catalog';
 
 export function You() {
@@ -107,6 +109,11 @@ export function You() {
           <Note>Same meals plans that week's meals again, priced with today's prices.</Note>
         </>
       )}
+
+      <H2>Prices</H2>
+      <Fold title="Price book" sub={priceBookSub(priceBook(state).length)}>
+        <PriceBookView />
+      </Fold>
 
       <H2>Back up</H2>
       <Fold title="Back up and restore" sub="Keep a copy of your setup, prices and history">
