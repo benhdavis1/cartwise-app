@@ -9,6 +9,7 @@ import { C, money } from '../components/theme';
 import { Screen, StoreLine, storeById } from './parts';
 import { PantryEdit } from './Pantry';
 import { Fold } from './Setup';
+import { TripForm } from './Spending';
 import { packsLabel } from '../lib/pantry';
 
 const CAT_ORDER = ['Produce', 'Meat and fish', 'Dairy and eggs', 'Bakery', 'Pantry', 'Frozen'];
@@ -207,6 +208,9 @@ export function ListScreen() {
       )}
       <H2>Done shopping?</H2>
       <Card>
+        <Text style={{ fontWeight: '700', marginBottom: 8 }}>Log what you paid</Text>
+        <TripForm />
+        <Note style={{ marginTop: 6, marginBottom: 12 }}>Your trips show on Home against the budget.</Note>
         <Note>Start next week to save this one, clear the check marks, move leftovers into your pantry and plan new meals with today's prices. Past weeks are under You.</Note>
         <Btn small label="Start next week" style={{ alignSelf: 'flex-start', marginTop: 10 }} onPress={() =>
           Alert.alert('Start next week?', `This week (${money(result.total)}) is saved under You, and the list starts fresh.`, [

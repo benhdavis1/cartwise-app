@@ -96,8 +96,8 @@ export function You() {
             {weeks.map((w, i) => (
               <View key={w.at} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: '#e5e9e7' }}>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontWeight: '600' }}>Week of {new Date(w.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} · {money(w.total)}</Text>
-                  <Note style={{ fontSize: 12.5 }}>{w.stores.join(', ')} · {w.got.length} items checked off</Note>
+                  <Text style={{ fontWeight: '600' }}>Week ending {new Date(w.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} · plan {money(w.total)}</Text>
+                  <Note style={{ fontSize: 12.5 }}>{w.spent != null ? `Spent ${money(w.spent)} · ` : ''}{w.stores.join(', ')} · {w.got.length} items checked off</Note>
                 </View>
                 <Btn small kind="ghost" label="Same meals" onPress={() => update((d) => { repeatWeek(d, w); })} />
               </View>

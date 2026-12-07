@@ -53,6 +53,7 @@ export type AppState = {
   staples: Record<string, number>; // item id -> packs bought every week, whatever the meals
   weeks: Week[]; // past weeks, newest first
   week: number; // how many weeks have been started; rotates the meal order
+  trips: Trip[]; // what was actually paid, newest first
   pantry: Record<string, number>; // item id -> units at home (in the item's own unit, like eggs or cups)
   fav: Record<string, 1>; // favorite recipe ids: planned more often when the budget allows
   reminder: Reminder; // weekly "plan this week's list" reminder
@@ -68,7 +69,12 @@ export type Week = {
   stores: string[]; // store names in trip order
   got: string[]; // item ids checked off
   meals: Record<string, string>; // day + slot -> recipe id, to plan the same meals again
+  spent?: number; // total of the trips logged that week, if any
+  budget?: number; // the weekly budget at the time
 };
+
+// One shopping trip the shopper logged: where and how much they actually paid.
+export type Trip = { id: string; at: string; store: string; amount: number };
 
 export type PriceKind = 'checked' | 'estimate' | 'yours';
 export type Price = { p: number; u: number; kind: PriceKind; lb: string; src: string; sale?: number /* regular price when on sale */ };

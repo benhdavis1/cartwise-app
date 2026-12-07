@@ -31,9 +31,9 @@ account ($99 a year).
 | Screen | What it does |
 | --- | --- |
 | Setup | Use my location or any US ZIP or city, household size, budget, stores you like and stores per trip, meals, diet, foods you skip, meals you love, every-week staples, and a weekly reminder day and time. All of it can be changed later under You. A Chicago sample area is optional. |
-| Home | A "Time to plan this week" card on your planning day (or when you tap the weekly reminder): one tap saves last week and starts a new list with your staples, with fresh meals or last week's meals. Budget ring, money left, cost per serving, the trip (stores in driving order with cost per store), the cheapest way to split the same week across 1, 2 or 3 stores with what each saves, how much is estimated, and a checked-prices-only comparison. |
+| Home | What you've spent: log each trip's total (store and amount), see this week against the budget and plan, the month so far, past weeks and how far under budget you've stayed. A "Time to plan this week" card on your planning day (or when you tap the weekly reminder): one tap saves last week and starts a new list with your staples, with fresh meals or last week's meals. Budget ring, money left, cost per serving, the trip (stores in driving order with cost per store), the cheapest way to split the same week across 1, 2 or 3 stores with what each saves, how much is estimated, and a checked-prices-only comparison. |
 | Meals | Use what you have: meals that use up the pantry, one tap to plan. Dinners from this week's sales: dinners ranked by how much of them is on sale at your stores (or by cost per serving when there are no sale prices yet); pick some and their ingredients go on the list. Then the week, meal by meal: tap to see how to make it, or swap it for another that fits the diet. |
-| List | Pantry (what's at home, used first so you buy less; leftovers from a week's packs move in when you start the next week). Items by store and aisle, check off as you shop, type the shelf price, mark "already have", or never use an item. Staples (bought every week, whatever the meals), sale tags, Share as text, and Start next week. |
+| List | Log what you paid. Pantry (what's at home, used first so you buy less; leftovers from a week's packs move in when you start the next week). Items by store and aisle, check off as you shop, type the shelf price, mark "already have", or never use an item. Staples (bought every week, whatever the meals), sale tags, Share as text, and Start next week. |
 | Stores | Change location, turn stores on or off, warehouse club membership, price level and price source for each store, and a Coupons button for supported chains. |
 | You | Location, weekly reminder, stores you like, meals you love, staples, foods you skip, household, budget, variety, diet, trip settings, past weeks (plan the same meals again), staple suggestions from what you check off, start over. |
 | Coupons | The store's own coupon page inside the app, with your list for that store shown on top. You sign in there and tap Clip yourself on the coupons that match. |
@@ -53,6 +53,11 @@ Every price is labeled:
 - A ZIP or city is turned into a map point with OpenStreetMap Nominatim, and supermarkets around it come from OpenStreetMap Overpass (about 4 miles, widening to 9 and then 19 miles if fewer than 4 are found, so rural towns work). Walmart, Target and Meijer stores tagged as department stores are included. A 5-digit ZIP is looked up as a postal code. "Use my location" reads the phone's location once (expo-location) and names the place with Nominatim's reverse lookup. Both are free for light use only; a launch needs a paid places provider.
 - 59 chains are recognised (`src/data/chains.ts`): national ones (Walmart, Target, ALDI, Costco, Whole Foods, Trader Joe's, Lidl, Sam's Club), the Kroger banners, the Albertsons banners, and big regional chains (H-E-B, Publix, Wegmans, Hy-Vee, Meijer, Food Lion, Giant, ShopRite, WinCo and more). Unknown stores get average prices.
 - The Coupons page works on every Kroger-family banner (18 banners: Kroger, Mariano's, Ralphs, Fred Meyer, King Soopers, Fry's, Smith's, Dillons, QFC, Pick 'n Save, Baker's and more) and every Albertsons-family banner (12 banners: Jewel-Osco, Safeway, Albertsons, Vons, Acme, Shaw's, Tom Thumb, Randalls, Carrs, Haggen and more), because each family shares one coupon page design.
+
+### Budget tracker
+
+- You type each trip's total. Receipt photos aren't read: that needs a text-reading service or a native build, which this test app doesn't have.
+- A month's budget is the weekly budget x 52 / 12.
 
 ### Weekly reminder
 

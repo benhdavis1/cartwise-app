@@ -1,6 +1,7 @@
 // Week to week: close this week (saving what was bought and the meals), start the next one,
 // and notice what the household buys every week so it can become a staple.
 import { IT } from '../data/catalog';
+import { thisWeekTrips } from './budget';
 import type { PlanResult } from './planner';
 import type { AppState, Week } from './types';
 
@@ -16,7 +17,10 @@ export function closeWeek(d: AppState, r: PlanResult, now = new Date()): void {
     stores: r.rt.order.map((id) => d.stores.find((s) => s.id === id)?.name ?? id),
     got: Object.keys(d.got),
     meals,
+    budget: d.settings.budget,
   };
+  const spent = thisWeekTrips(d, now);
+  if (spent.length) wk.spent = Math.round(spent.reduce((a, t) => a + t.amount, 0) * 100) / 100;
   d.weeks = [wk, ...(d.weeks ?? [])].slice(0, KEEP);
   rollPantry(d, r);
   d.week = (d.week ?? 0) + 1;

@@ -10,6 +10,7 @@ import { Btn, Card, H2, Note } from '../components/ui';
 import { C, money, money0 } from '../components/theme';
 import { BudgetPicker, Ring, Screen, StoreLine, storeById } from './parts';
 import { NewWeekCard } from './NewWeek';
+import { SpendingCard } from './Spending';
 
 export function Home() {
   const { state, result, update } = useApp();
@@ -64,6 +65,8 @@ export function Home() {
           </Text>
         </View>
       </View>
+
+      <SpendingCard />
 
       {r.estimateShare > 0.05 && (
         <View style={{ backgroundColor: C.ebg, borderRadius: 14, padding: 12, marginBottom: 14 }}>
