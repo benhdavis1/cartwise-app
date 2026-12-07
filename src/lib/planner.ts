@@ -151,8 +151,10 @@ function basket(need: Record<string, number>, ids: string[], PR: Prices, state: 
   }
   return { total, lines };
 }
+// A favorite counts as much more appealing, so it stays in the plan whenever the budget allows.
+const FAV_BONUS = 4;
 const appealOf = (sel: Sel, state: AppState) =>
-  schedule(sel, state).reduce((a, row) => a + Object.values(row).reduce((b, id) => b + (id ? RC[id].a : 0), 0), 0);
+  schedule(sel, state).reduce((a, row) => a + Object.values(row).reduce((b, id) => b + (id ? RC[id].a + (state.fav?.[id] ? FAV_BONUS : 0) : 0), 0), 0);
 
 function optimize(sel0: Sel, ids: string[], elig: Record<string, { id: string }[]>, PR: Prices, state: AppState): Sel {
   const sel: Sel = JSON.parse(JSON.stringify(sel0));
@@ -248,7 +250,11 @@ export function plan(state: AppState): PlanResult {
     }
   }
   let sel: Sel = {};
-  for (const s of activeSlots(state)) sel[s] = elig[s].slice(0, Math.min(state.settings.variety, elig[s].length)).map((x) => x.id);
+  for (const s of activeSlots(state)) {
+    // Start from the household's favorites, then the cheapest recipes.
+    const favs = elig[s].filter((x) => state.fav?.[x.id]), rest = elig[s].filter((x) => !state.fav?.[x.id]);
+    sel[s] = [...favs, ...rest].slice(0, Math.min(state.settings.variety, elig[s].length)).map((x) => x.id);
+  }
 
   const bestCombo = (sl: Sel) => {
     const k = Math.min(state.settings.maxStores, allowed.length);

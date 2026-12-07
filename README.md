@@ -30,12 +30,12 @@ account ($99 a year).
 
 | Screen | What it does |
 | --- | --- |
-| Setup | Any US ZIP or city, household size, budget, meals, diet, stores per trip. A Chicago sample area is optional. |
-| Home | Budget ring, money left, cost per serving, the trip (stores in driving order with cost per store), the cheapest way to split the same week across 1, 2 or 3 stores with what each saves, how much is estimated, and a checked-prices-only comparison. |
+| Setup | Use my location or any US ZIP or city, household size, budget, stores you like and stores per trip, meals, diet, foods you skip, meals you love, every-week staples, and a weekly reminder day and time. All of it can be changed later under You. A Chicago sample area is optional. |
+| Home | A "Time to plan this week" card on your planning day (or when you tap the weekly reminder): one tap saves last week and starts a new list with your staples, with fresh meals or last week's meals. Budget ring, money left, cost per serving, the trip (stores in driving order with cost per store), the cheapest way to split the same week across 1, 2 or 3 stores with what each saves, how much is estimated, and a checked-prices-only comparison. |
 | Meals | Dinners from this week's sales: dinners ranked by how much of them is on sale at your stores (or by cost per serving when there are no sale prices yet); pick some and their ingredients go on the list. Then the week, meal by meal: tap to see how to make it, or swap it for another that fits the diet. |
 | List | Items by store and aisle, check off as you shop, type the shelf price, mark "already have", or never use an item. Staples (bought every week, whatever the meals), sale tags, Share as text, and Start next week. |
 | Stores | Change location, turn stores on or off, warehouse club membership, price level and price source for each store, and a Coupons button for supported chains. |
-| You | Household, budget, variety, diet, trip settings, past weeks (plan the same meals again), staple suggestions from what you check off, start over. |
+| You | Location, weekly reminder, stores you like, meals you love, staples, foods you skip, household, budget, variety, diet, trip settings, past weeks (plan the same meals again), staple suggestions from what you check off, start over. |
 | Coupons | The store's own coupon page inside the app, with your list for that store shown on top. You sign in there and tap Clip yourself on the coupons that match. |
 
 ### Where prices come from
@@ -50,9 +50,15 @@ Every price is labeled:
 
 ### Nationwide
 
-- A ZIP or city is turned into a map point with OpenStreetMap Nominatim, and supermarkets around it come from OpenStreetMap Overpass (6 km, widening to 15 km if fewer than 4 are found). Both are free for light use only; a launch needs a paid places provider.
+- A ZIP or city is turned into a map point with OpenStreetMap Nominatim, and supermarkets around it come from OpenStreetMap Overpass (about 4 miles, widening to 9 and then 19 miles if fewer than 4 are found, so rural towns work). Walmart, Target and Meijer stores tagged as department stores are included. A 5-digit ZIP is looked up as a postal code. "Use my location" reads the phone's location once (expo-location) and names the place with Nominatim's reverse lookup. Both are free for light use only; a launch needs a paid places provider.
 - 59 chains are recognised (`src/data/chains.ts`): national ones (Walmart, Target, ALDI, Costco, Whole Foods, Trader Joe's, Lidl, Sam's Club), the Kroger banners, the Albertsons banners, and big regional chains (H-E-B, Publix, Wegmans, Hy-Vee, Meijer, Food Lion, Giant, ShopRite, WinCo and more). Unknown stores get average prices.
 - The Coupons page works on every Kroger-family banner (18 banners: Kroger, Mariano's, Ralphs, Fred Meyer, King Soopers, Fry's, Smith's, Dillons, QFC, Pick 'n Save, Baker's and more) and every Albertsons-family banner (12 banners: Jewel-Osco, Safeway, Albertsons, Vons, Acme, Shaw's, Tom Thumb, Randalls, Carrs, Haggen and more), because each family shares one coupon page design.
+
+### Weekly reminder
+
+- A local notification the phone schedules itself (expo-notifications, weekly trigger). No server, no push account. Works in Expo Go on iPhone.
+- Tapping it opens Home on the "Time to plan this week" card. If notifications are off, the same card still shows in the app once the reminder time has passed.
+- "Use my location" and the reminder need `expo-location` and `expo-notifications`, listed in package.json. If the folder was copied without running `npm install`, the app still runs: it hides "Use my location" and the reminder works in the app only.
 
 ### Coupons: what it does and doesn't do
 

@@ -21,6 +21,18 @@ export function closeWeek(d: AppState, r: PlanResult, now = new Date()): void {
   d.got = {};
   d.have = {};
   d.locks = {};
+  d.weekStart = now.toISOString();
+}
+
+// One tap to start the new week: save this week, then plan fresh meals (staples stay on the
+// list) or last week's meals again. Works even if there is no plan to save yet.
+export function startNewWeek(d: AppState, r: PlanResult | null, mode: 'fresh' | 'same', now = new Date()): void {
+  const last = d.weeks?.[0];
+  if (r && r.ok) closeWeek(d, r, now);
+  else { d.got = {}; d.have = {}; d.locks = {}; d.week = (d.week ?? 0) + 1; }
+  d.weekStart = now.toISOString();
+  const src = r && r.ok ? d.weeks[0] : last;
+  if (mode === 'same' && src) repeatWeek(d, src);
 }
 
 // Items checked off in at least 3 of the last 4 weeks that aren't staples yet.

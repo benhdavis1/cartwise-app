@@ -26,7 +26,10 @@ export function StateProvider({ children }: { children: React.ReactNode }) {
         if (raw) {
           const saved = JSON.parse(raw) as AppState;
           const d = defaultState();
-          setState({ ...d, ...saved, settings: { ...d.settings, ...saved.settings } });
+          const merged: AppState = { ...d, ...saved, settings: { ...d.settings, ...saved.settings }, reminder: { ...d.reminder, ...(saved.reminder ?? {}) }, fav: saved.fav ?? {} };
+          // Phones set up before the weekly routine existed start their week today.
+          if (merged.onboarded && !merged.weekStart) merged.weekStart = new Date().toISOString();
+          setState(merged);
         }
       })
       .catch(() => {})

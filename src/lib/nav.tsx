@@ -3,7 +3,8 @@
 import { createContext, useContext } from 'react';
 
 export type Tab = 'home' | 'meals' | 'list' | 'stores' | 'you';
-export type Nav = { tab: Tab; go: (t: Tab) => void; openClip: (storeId: string) => void };
+// newWeekAsked: the shopper tapped the weekly reminder, so Home opens on the new-week card.
+export type Nav = { tab: Tab; go: (t: Tab) => void; openClip: (storeId: string) => void; newWeekAsked: boolean; clearNewWeek: () => void };
 
 const N = createContext<Nav | null>(null);
 export const NavProvider = N.Provider;

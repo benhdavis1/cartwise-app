@@ -4,15 +4,16 @@ import React, { useState } from 'react';
 import { ActivityIndicator, Keyboard, Pressable, Text, TextInput, View } from 'react-native';
 import { SAMPLE_PLACE, SAMPLE_STORES } from '../data/sample';
 import { chainByKey } from '../data/chains';
-import { findStores, geocode } from '../lib/location';
+import { hasLocation, whereAmI } from '../lib/device';
+import { findStores, geocode, reverseGeocode } from '../lib/location';
 import { useApp } from '../lib/state';
 import type { Place, Store } from '../lib/types';
 import { Btn, Note } from '../components/ui';
 import { C } from '../components/theme';
 
-type Phase = 'idle' | 'searching' | 'results' | 'finding' | 'error';
+type Phase = 'idle' | 'locating' | 'searching' | 'results' | 'finding' | 'error';
 
-export function LocationPicker({ onDone }: { onDone?: () => void }) {
+export function LocationPicker({ onDone, sample = true }: { onDone?: () => void; sample?: boolean }) {
   const { update } = useApp();
   const [q, setQ] = useState('');
   const [phase, setPhase] = useState<Phase>('idle');
@@ -54,13 +55,35 @@ export function LocationPicker({ onDone }: { onDone?: () => void }) {
     }
   };
 
+  const useHere = async () => {
+    Keyboard.dismiss();
+    setPhase('locating');
+    setErr('');
+    const here = await whereAmI();
+    if (!here.ok) {
+      setErr(
+        here.why === 'denied'
+          ? 'Cartwise wasn\'t allowed to see your location. You can allow it in the iPhone Settings app, or just type a ZIP code.'
+          : here.why === 'off'
+            ? 'Location Services are off on this phone. Turn them on in Settings, or type a ZIP code.'
+            : here.why === 'missing'
+              ? 'This copy of the app can\'t use your location yet. Type a ZIP code or city instead.'
+              : 'Couldn\'t get a fix on your location. Try again, or type a ZIP code.',
+      );
+      setPhase('error');
+      return;
+    }
+    const place = await reverseGeocode(here.lat, here.lng);
+    await choose(place);
+  };
+
   const choose = async (p: Place) => {
     setPhase('finding');
     setErr('');
     try {
       const stores = await findStores(p);
       if (!stores.length) {
-        setErr('No grocery stores were listed within about 9 miles of there. Try a nearby town or ZIP.');
+        setErr('No grocery stores were listed within about 19 miles of there. Try a nearby town or ZIP.');
         setPhase('error');
         return;
       }
@@ -71,6 +94,8 @@ export function LocationPicker({ onDone }: { onDone?: () => void }) {
       setPhase('error');
     }
   };
+
+  const busy = phase === 'locating' || phase === 'searching' || phase === 'finding';
 
   return (
     <View>
@@ -86,13 +111,16 @@ export function LocationPicker({ onDone }: { onDone?: () => void }) {
           style={{ flex: 1, backgroundColor: C.card, borderRadius: 12, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, height: 48, fontSize: 16, color: C.ink }}
           accessibilityLabel="ZIP code or city"
         />
-        <Btn label="Search" onPress={search} disabled={phase === 'searching' || phase === 'finding'} />
+        <Btn label="Search" onPress={search} disabled={busy} />
       </View>
+      {hasLocation() && (
+        <Btn kind="ghost" small label="📍 Use my location" onPress={useHere} disabled={busy} style={{ alignSelf: 'flex-start', marginTop: 10 }} />
+      )}
 
-      {(phase === 'searching' || phase === 'finding') && (
+      {busy && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 }}>
           <ActivityIndicator color={C.g} />
-          <Text style={{ color: C.mute }}>{phase === 'searching' ? 'Looking up that place…' : 'Finding grocery stores nearby…'}</Text>
+          <Text style={{ color: C.mute }}>{phase === 'locating' ? 'Finding where you are…' : phase === 'searching' ? 'Looking up that place…' : 'Finding grocery stores nearby…'}</Text>
         </View>
       )}
 
@@ -113,10 +141,10 @@ export function LocationPicker({ onDone }: { onDone?: () => void }) {
 
       {phase === 'error' && <Text style={{ color: C.warn, marginTop: 12, lineHeight: 20 }}>{err}</Text>}
 
-      <View style={{ marginTop: 18, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 14 }}>
+      {sample && <View style={{ marginTop: 18, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 14 }}>
         <Note>Just looking around? Load a sample area with prices already checked for two of its stores.</Note>
         <Btn kind="ghost" small label="Try the sample area (Chicago)" onPress={() => apply(SAMPLE_PLACE, SAMPLE_STORES)} style={{ marginTop: 8, alignSelf: 'flex-start' }} />
-      </View>
+      </View>}
       <Note style={{ marginTop: 14 }}>Store list © OpenStreetMap contributors.</Note>
     </View>
   );

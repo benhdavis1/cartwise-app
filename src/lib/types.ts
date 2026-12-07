@@ -1,4 +1,5 @@
 import type { DietKey, Slot } from '../data/catalog';
+import type { Reminder } from './reminder';
 
 export type Checked = Record<string, { p: number; u: number; lb: string }>;
 // A price read from a store's live price feed (Kroger API). p is what you'd pay today (sale price
@@ -52,6 +53,9 @@ export type AppState = {
   staples: Record<string, number>; // item id -> packs bought every week, whatever the meals
   weeks: Week[]; // past weeks, newest first
   week: number; // how many weeks have been started; rotates the meal order
+  fav: Record<string, 1>; // favorite recipe ids: planned more often when the budget allows
+  reminder: Reminder; // weekly "plan this week's list" reminder
+  weekStart?: string; // ISO time the current week was started
   clipLog: Record<string, { at: string; clipped: number }>; // by chain key (unused since auto-clip was dropped)
   clipIntroSeen: boolean;
 };

@@ -9,6 +9,7 @@ import { useApp } from '../lib/state';
 import { Btn, Card, H2, Note } from '../components/ui';
 import { C, money, money0 } from '../components/theme';
 import { BudgetPicker, Ring, Screen, StoreLine, storeById } from './parts';
+import { NewWeekCard } from './NewWeek';
 
 export function Home() {
   const { state, result, update } = useApp();
@@ -31,6 +32,7 @@ export function Home() {
   if (!result || !result.ok)
     return (
       <Screen sub={where}>
+        <NewWeekCard />
         <Card>
           <Text style={{ fontWeight: '700', fontSize: 16 }}>No plan yet</Text>
           <Note style={{ marginTop: 4 }}>{result && !result.ok ? result.msg : 'Finish setup to see a plan.'}</Note>
@@ -49,6 +51,7 @@ export function Home() {
 
   return (
     <Screen sub={where}>
+      <NewWeekCard />
       <View style={{ backgroundColor: C.g, borderRadius: 24, padding: 20, flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 14 }}>
         <Ring spent={r.total} budget={st.budget} />
         <View style={{ flex: 1 }}>

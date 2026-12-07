@@ -8,6 +8,7 @@ import { miles } from './planner';
 import type { Place, Store } from './types';
 
 const UA = 'Cartwise/0.1 (test build)';
+export const RADII = [6000, 15000, 30000];
 const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 
 async function getJson(url: string, init?: RequestInit, ms = 20000) {
@@ -22,23 +23,73 @@ async function getJson(url: string, init?: RequestInit, ms = 20000) {
   }
 }
 
+// A US ZIP code goes in as a postal-code search (a free-text "60614" can match house numbers
+// or places abroad); anything else as free text. Results are US only and de-duplicated.
+export const isZip = (q: string) => /^\d{5}(-\d{4})?$/.test(q.trim());
+
+export function geocodeUrl(query: string, zipMode = isZip(query)) {
+  const q = query.trim();
+  const base = 'https://nominatim.openstreetmap.org/search?format=json&countrycodes=us&addressdetails=1&limit=6';
+  return zipMode ? `${base}&postalcode=${encodeURIComponent(q.slice(0, 5))}` : `${base}&q=${encodeURIComponent(q)}`;
+}
+
+export function parsePlaces(rows: any[], zip?: string): Place[] {
+  const out: Place[] = [];
+  const seen = new Set<string>();
+  for (const r of rows ?? []) {
+    const lat = +r.lat, lng = +r.lon;
+    if (!isFinite(lat) || !isFinite(lng)) continue;
+    const label = shortLabel(r, zip);
+    if (seen.has(label)) continue;
+    seen.add(label);
+    out.push({ label, lat, lng });
+  }
+  return out.slice(0, 5);
+}
+
 export async function geocode(query: string): Promise<Place[]> {
   const q = query.trim();
   if (!q) return [];
-  const url = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=us&addressdetails=1&limit=5&q=${encodeURIComponent(q)}`;
-  const rows: any[] = await getJson(url);
-  return rows.map((r) => ({ label: shortLabel(r), lat: +r.lat, lng: +r.lon }));
+  if (isZip(q)) {
+    const zip = q.slice(0, 5);
+    const byZip = parsePlaces(await getJson(geocodeUrl(q, true)), zip);
+    if (byZip.length) return byZip;
+    return parsePlaces(await getJson(geocodeUrl(zip, false)), zip);
+  }
+  return parsePlaces(await getJson(geocodeUrl(q, false)));
 }
 
-function shortLabel(r: any): string {
-  const a = r.address ?? {};
-  const town = a.city || a.town || a.village || a.hamlet || a.suburb || a.county;
-  const parts = [a.postcode && /^\d{5}/.test(r.name ?? '') ? a.postcode : null, town, a.state].filter(Boolean);
-  return parts.length ? parts.join(', ') : String(r.display_name).split(',').slice(0, 3).join(',');
+// Turns a phone's GPS point into a short place name, like "Austin, TX 78704".
+export async function reverseGeocode(lat: number, lng: number): Promise<Place> {
+  const url = `https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&zoom=14&lat=${lat.toFixed(5)}&lon=${lng.toFixed(5)}`;
+  try {
+    const r = await getJson(url, undefined, 12000);
+    return { label: shortLabel(r, r?.address?.postcode) || 'My location', lat, lng };
+  } catch {
+    return { label: 'My location', lat, lng };
+  }
+}
+
+export function stateCode(a: any): string | undefined {
+  const iso: string | undefined = a?.['ISO3166-2-lvl4'];
+  if (iso && /^US-[A-Z]{2}$/.test(iso)) return iso.slice(3);
+  return a?.state;
+}
+
+export function shortLabel(r: any, zip?: string): string {
+  const a = r?.address ?? {};
+  const town = a.city || a.town || a.village || a.hamlet || a.suburb || a.municipality || a.county;
+  const pc = zip || (a.postcode && /^\d{5}/.test(String(r?.name ?? '')) ? a.postcode : null);
+  const place = [town, stateCode(a)].filter(Boolean).join(', ');
+  const label = [place, pc ? String(pc).slice(0, 5) : null].filter(Boolean).join(' ');
+  return label || String(r?.display_name ?? '').split(',').slice(0, 3).join(',').trim();
 }
 
 export function storesQuery(lat: number, lng: number, radiusM: number) {
-  return `[out:json][timeout:25];(nwr["shop"="supermarket"](around:${radiusM},${lat},${lng});nwr["shop"="wholesale"]["name"~"Costco|Sam's Club",i](around:${radiusM},${lat},${lng}););out center tags;`;
+  const a = `(around:${radiusM},${lat},${lng})`;
+  // Supermarkets, warehouse clubs, and big-box stores with a grocery aisle (often the only
+  // grocery in a small town).
+  return `[out:json][timeout:25];(nwr["shop"="supermarket"]${a};nwr["shop"="wholesale"]["name"~"Costco|Sam's Club",i]${a};nwr["shop"~"department_store|general|variety_store"]["name"~"^(Walmart|Target|Meijer|Fred Meyer)",i]${a};);out center tags;`;
 }
 
 // Turns an Overpass answer into Cartwise stores, nearest first.
@@ -63,13 +114,14 @@ export function parseOverpass(json: any, home: { lat: number; lng: number }, lim
 
 export async function findStores(place: Place): Promise<Store[]> {
   let lastErr: unknown = null;
-  for (const radius of [6000, 15000]) {
+  // Widen until there are a few to compare: about 4, 9, then 19 miles (rural areas).
+  for (const radius of RADII) {
     const body = 'data=' + encodeURIComponent(storesQuery(place.lat, place.lng, radius));
     for (const ep of OVERPASS) {
       try {
         const json = await getJson(ep, { method: 'POST', body, headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }, 30000);
         const stores = parseOverpass(json, place);
-        if (stores.length >= 4 || radius === 15000) return stores;
+        if (stores.length >= 4 || radius === RADII[RADII.length - 1]) return stores;
         break; // too few: widen the radius
       } catch (e) {
         lastErr = e; // try the next server

@@ -1,8 +1,9 @@
 import { StatusBar } from 'expo-status-bar';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C } from './src/components/theme';
+import { onReminderTap, scheduleWeekly } from './src/lib/device';
 import { NavProvider, type Tab } from './src/lib/nav';
 import { StateProvider, useApp } from './src/lib/state';
 import { ClipScreen } from './src/screens/ClipScreen';
@@ -26,7 +27,16 @@ function Shell() {
   const ins = useSafeAreaInsets();
   const [tab, setTab] = useState<Tab>('home');
   const [clipFor, setClipFor] = useState<string | null>(null);
-  const nav = useMemo(() => ({ tab, go: setTab, openClip: setClipFor }), [tab]);
+  const [newWeekAsked, setNewWeekAsked] = useState(false);
+  const nav = useMemo(() => ({ tab, go: setTab, openClip: setClipFor, newWeekAsked, clearNewWeek: () => setNewWeekAsked(false) }), [tab, newWeekAsked]);
+
+  // Tapping the weekly reminder opens Home with the one-tap new-week card.
+  useEffect(() => onReminderTap(() => { setClipFor(null); setTab('home'); setNewWeekAsked(true); }), []);
+  // Keep the phone's weekly reminder in step with the saved setting (e.g. after reinstalling).
+  useEffect(() => {
+    if (ready && state.onboarded && state.reminder?.on) scheduleWeekly(state.reminder).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
 
   if (!ready)
     return (

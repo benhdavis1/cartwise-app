@@ -7,6 +7,10 @@ import { IT } from '../data/catalog';
 import { Btn, Card, Chip, H2, Note, Seg, Stepper } from '../components/ui';
 import { money, money0 } from '../components/theme';
 import { BudgetPicker, Screen } from './parts';
+import { DislikesPick, Fold, FavoritesPick, LocationEdit, ReminderPick, StaplesPick, StoresPick } from './Setup';
+import { reminderLabel } from '../lib/reminder';
+import { cancelWeekly } from '../lib/device';
+import { RC } from '../data/catalog';
 
 export function You() {
   const { state, update, reset } = useApp();
@@ -14,6 +18,9 @@ export function You() {
   const set = (fn: (s: typeof st) => void) => update((d) => { fn(d.settings); });
   const sugg = suggestedStaples(state);
   const weeks = state.weeks ?? [];
+  const favNames = Object.keys(state.fav ?? {}).map((id) => RC[id]?.n).filter(Boolean) as string[];
+  const stapleNames = Object.keys(state.staples ?? {}).map((id) => IT[id]?.n).filter(Boolean) as string[];
+  const skipNames = Object.keys(state.avoid ?? {}).map((id) => IT[id]?.n).filter(Boolean) as string[];
 
   return (
     <Screen sub="Household and settings">
@@ -25,7 +32,28 @@ export function You() {
         </Card>
       )}
 
-      <H2 style={{ marginTop: 0 }}>Household</H2>
+      <Card>
+        <Note>SHOPPING NEAR</Note>
+        <View style={{ marginTop: 2 }}><LocationEdit /></View>
+      </Card>
+
+      <Fold title="Weekly reminder" sub={state.reminder?.on ? reminderLabel(state.reminder) : 'Off. Pick the day you plan groceries.'}>
+        <ReminderPick />
+      </Fold>
+      <Fold title="Stores you like" sub={`${state.stores.filter((s) => state.allowed[s.id] !== false).length} of ${state.stores.length} on · ${st.maxStores === 1 ? 'one store' : `up to ${st.maxStores}`} per trip`}>
+        <StoresPick />
+      </Fold>
+      <Fold title="Meals you love" sub={favNames.length ? favNames.join(', ') : 'None picked yet.'}>
+        <FavoritesPick />
+      </Fold>
+      <Fold title="Every-week staples" sub={stapleNames.length ? stapleNames.join(', ') : 'None yet.'}>
+        <StaplesPick />
+      </Fold>
+      <Fold title="Foods you skip" sub={skipNames.length ? skipNames.join(', ') : 'None.'}>
+        <DislikesPick />
+      </Fold>
+
+      <H2>Household</H2>
       <Stepper label="Adults" hint="13 and up" value={st.adults} min={0} max={10} onChange={(v) => set((s) => { s.adults = v; })} />
       <Stepper label="Kids" hint="under 13" value={st.kids} min={0} max={10} onChange={(v) => set((s) => { s.kids = v; })} />
       <Stepper label="Days to plan" value={st.days} min={1} max={14} onChange={(v) => set((s) => { s.days = v; })} />
@@ -47,8 +75,6 @@ export function You() {
       </View>
 
       <H2>Trip</H2>
-      <Seg options={[[1, 'One store'], [2, 'Up to two'], [3, 'Up to three']]} value={st.maxStores} onChange={(v) => set((s) => { s.maxStores = v; })} />
-      <View style={{ height: 10 }} />
       <Seg options={[['balanced', 'Weigh my time'], ['cheapest', 'Cheapest, any drive']]} value={st.objective} onChange={(v) => set((s) => { s.objective = v; })} />
       {st.objective === 'balanced' && (
         <>
@@ -78,16 +104,16 @@ export function You() {
 
       <H2>About</H2>
       <Note style={{ fontSize: 13 }}>
-        Cartwise test build. Reference prices were read on marianos.com on Dec 4, 2026. Other stores use checked prices where Cartwise has them, your own prices, or an estimate from the chain's price level. Everything is saved on this phone only.
+        Cartwise test build. Reference prices were read on marianos.com on Dec 4, 2026. Other stores use checked prices where Cartwise has them, your own prices, or an estimate from the chain's price level. Your household, stores, meals and reminder are saved on this phone only.
       </Note>
       <Btn
         kind="ghost"
         label="Start over"
         style={{ marginTop: 16 }}
         onPress={() =>
-          Alert.alert('Start over?', 'This clears your location, stores, prices and settings on this phone.', [
+          Alert.alert('Start over?', 'This clears your location, stores, prices, settings and weekly reminder on this phone.', [
             { text: 'Cancel', style: 'cancel' },
-            { text: 'Start over', style: 'destructive', onPress: reset },
+            { text: 'Start over', style: 'destructive', onPress: () => { cancelWeekly(); reset(); } },
           ])
         }
       />
