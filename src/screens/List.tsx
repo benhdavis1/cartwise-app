@@ -7,6 +7,9 @@ import { useApp } from '../lib/state';
 import { Btn, Card, H2, Note, Tag } from '../components/ui';
 import { C, money } from '../components/theme';
 import { Screen, StoreLine, storeById } from './parts';
+import { PantryEdit } from './Pantry';
+import { Fold } from './Setup';
+import { packsLabel } from '../lib/pantry';
 
 const CAT_ORDER = ['Produce', 'Meat and fish', 'Dairy and eggs', 'Bakery', 'Pantry', 'Frozen'];
 
@@ -68,10 +71,14 @@ export function ListScreen() {
               <Tag kind={l.pr.kind} />
               {l.staple && <Text style={{ fontSize: 11, fontWeight: '800', color: C.g }}>STAPLE</Text>}
               {l.pr.sale != null && <Text style={{ fontSize: 11, fontWeight: '800', color: C.warn }}>SALE</Text>}
-              <Note>{money(l.pr.p)} each{l.pr.sale != null ? ` (was ${money(l.pr.sale)})` : ''} · needs about {+l.need.toFixed(1)} {it.ul}</Note>
+              {l.pantry ? (
+                <Note>Covered by your pantry this week</Note>
+              ) : (
+                <Note>{money(l.pr.p)} each{l.pr.sale != null ? ` (was ${money(l.pr.sale)})` : ''} · needs about {+l.need.toFixed(1)} {it.ul}{l.fromPantry ? ` more (${+l.fromPantry.toFixed(1)} from your pantry)` : ''}</Note>
+              )}
             </View>
           </Pressable>
-          <Text style={{ fontWeight: '800', fontSize: 15 }}>{l.have ? 'have' : money(l.cost)}</Text>
+          <Text style={{ fontWeight: '800', fontSize: 15 }}>{l.pantry ? 'pantry' : l.have ? 'have' : money(l.cost)}</Text>
         </View>
         {isOpen && (
           <View style={{ marginTop: 10, marginLeft: l.have ? 0 : 38, gap: 8 }}>
@@ -100,7 +107,7 @@ export function ListScreen() {
               </View>
             )}
             <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-              <Btn small kind="ghost" label={l.have ? 'I need to buy it' : 'I already have it'} onPress={() => update((d) => { if (d.have[l.iid]) delete d.have[l.iid]; else d.have[l.iid] = 1; })} />
+              {!l.pantry && <Btn small kind="ghost" label={l.have ? 'I need to buy it' : 'I already have it'} onPress={() => update((d) => { if (d.have[l.iid]) delete d.have[l.iid]; else d.have[l.iid] = 1; })} />}
               <Btn small kind="ghost" label="Never use this" onPress={() => { setOpen(null); update((d) => { d.avoid[l.iid] = 1; }); }} />
             </View>
           </View>
@@ -111,6 +118,7 @@ export function ListScreen() {
 
   const avoided = Object.keys(state.avoid);
   const staples = Object.keys(state.staples ?? {}).filter((iid) => IT[iid]);
+  const pantryIds = Object.keys(state.pantry ?? {}).filter((iid) => IT[iid]);
 
   return (
     <Screen sub="Shopping list">
@@ -143,6 +151,11 @@ export function ListScreen() {
           </View>
         );
       })}
+
+      <H2>At home</H2>
+      <Fold title="Pantry" sub={pantryIds.length ? pantryIds.map((iid) => `${IT[iid].n} (${packsLabel(iid, state.pantry[iid])})`).join(', ') : "Nothing yet. Add what's at home and the list gets shorter."}>
+        <PantryEdit />
+      </Fold>
 
       <H2>Staples</H2>
       <Card>
@@ -194,7 +207,7 @@ export function ListScreen() {
       )}
       <H2>Done shopping?</H2>
       <Card>
-        <Note>Start next week to save this one, clear the check marks and plan new meals with today's prices. Past weeks are under You.</Note>
+        <Note>Start next week to save this one, clear the check marks, move leftovers into your pantry and plan new meals with today's prices. Past weeks are under You.</Note>
         <Btn small label="Start next week" style={{ alignSelf: 'flex-start', marginTop: 10 }} onPress={() =>
           Alert.alert('Start next week?', `This week (${money(result.total)}) is saved under You, and the list starts fresh.`, [
             { text: 'Cancel', style: 'cancel' },

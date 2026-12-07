@@ -53,6 +53,7 @@ export type AppState = {
   staples: Record<string, number>; // item id -> packs bought every week, whatever the meals
   weeks: Week[]; // past weeks, newest first
   week: number; // how many weeks have been started; rotates the meal order
+  pantry: Record<string, number>; // item id -> units at home (in the item's own unit, like eggs or cups)
   fav: Record<string, 1>; // favorite recipe ids: planned more often when the budget allows
   reminder: Reminder; // weekly "plan this week's list" reminder
   weekStart?: string; // ISO time the current week was started

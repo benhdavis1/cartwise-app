@@ -5,7 +5,8 @@ import { chainByKey } from '../data/chains';
 import type { AppState, Price, Store } from './types';
 
 type Prices = Record<string, Record<string, Price>>;
-export type Line = { iid: string; sid: string; need: number; pk: number; pr: Price; cost: number; have?: boolean; staple?: boolean };
+// fromPantry: units of the item the pantry covers this week (the rest is bought).
+export type Line = { iid: string; sid: string; need: number; pk: number; pr: Price; cost: number; have?: boolean; staple?: boolean; pantry?: boolean; fromPantry?: number };
 export type Route = { order: string[]; drive: number; legs: { to: string; min: number }[] };
 export type PlanResult =
   | { ok: false; msg: string }
@@ -115,7 +116,7 @@ function schedule(sel: Sel, state: AppState) {
   }
   return out;
 }
-function needsOf(sch: Record<string, string | null>[], state: AppState) {
+export function grossNeeds(sch: Record<string, string | null>[], state: AppState) {
   const n: Record<string, number> = {}, k = servingsPerMeal(state);
   for (const row of sch)
     for (const s in row) {
@@ -129,6 +130,13 @@ function needsOf(sch: Record<string, string | null>[], state: AppState) {
     if (!IT[iid] || state.avoid[iid] || !(packs > 0)) continue;
     n[iid] = (n[iid] ?? 0) + packs * IT[iid].u;
   }
+  return n;
+}
+// What still has to be bought once the pantry is used up first. Because the meal optimizer
+// prices plans with this, recipes that use what's already at home come out cheaper and win.
+function needsOf(sch: Record<string, string | null>[], state: AppState) {
+  const n = grossNeeds(sch, state);
+  for (const iid in state.pantry ?? {}) if (n[iid] != null) n[iid] = Math.max(0, n[iid] - (state.pantry[iid] ?? 0));
   return n;
 }
 function basket(need: Record<string, number>, ids: string[], PR: Prices, state: AppState, detail = false) {
@@ -292,6 +300,19 @@ export function plan(state: AppState): PlanResult {
   }
   for (const o of splits) o.save = splits[0].cost - o.cost;
   for (const l of bk.lines) if (state.staples?.[l.iid]) l.staple = true;
+  // Show what the pantry covers: fully covered items as "at home", partly covered ones with a note.
+  const gross = grossNeeds(sch, state);
+  for (const iid in state.pantry ?? {}) {
+    const g = gross[iid] ?? 0, have = state.pantry[iid] ?? 0;
+    if (!(g > 1e-9) || !(have > 1e-9) || !IT[iid]) continue;
+    const used = Math.min(g, have);
+    const line = bk.lines.find((l) => l.iid === iid);
+    if (line) line.fromPantry = used;
+    else {
+      const sid = bc.ids[0];
+      bk.lines.push({ iid, sid, need: 0, pk: 0, pr: PR[sid][iid], cost: 0, have: true, pantry: true, fromPantry: used });
+    }
+  }
   const est = bk.lines.filter((l) => !l.have && l.pr.kind === 'estimate').reduce((a, l) => a + l.cost, 0);
   const meals = state.settings.days * activeSlots(state).length;
   return {

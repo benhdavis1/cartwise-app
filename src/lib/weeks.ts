@@ -1,5 +1,6 @@
 // Week to week: close this week (saving what was bought and the meals), start the next one,
 // and notice what the household buys every week so it can become a staple.
+import { IT } from '../data/catalog';
 import type { PlanResult } from './planner';
 import type { AppState, Week } from './types';
 
@@ -17,6 +18,7 @@ export function closeWeek(d: AppState, r: PlanResult, now = new Date()): void {
     meals,
   };
   d.weeks = [wk, ...(d.weeks ?? [])].slice(0, KEEP);
+  rollPantry(d, r);
   d.week = (d.week ?? 0) + 1;
   d.got = {};
   d.have = {};
@@ -33,6 +35,31 @@ export function startNewWeek(d: AppState, r: PlanResult | null, mode: 'fresh' | 
   d.weekStart = now.toISOString();
   const src = r && r.ok ? d.weeks[0] : last;
   if (mode === 'same' && src) repeatWeek(d, src);
+}
+
+// Short-lived foods aren't carried into next week's pantry on their own: leftover bananas or
+// bread after a week are a guess too far. Anything the shopper put in the pantry is still tracked.
+const PERISHABLE = new Set(['Produce', 'Bakery']);
+
+// At the end of a week: the pantry is used first by the week's meals, and what was bought beyond
+// the week's needs (the rest of a dozen eggs, most of a bag of rice) goes into the pantry.
+// It's an estimate, and the shopper can fix it any time.
+export function rollPantry(d: AppState, r: PlanResult): void {
+  if (!r.ok) return;
+  const p = { ...(d.pantry ?? {}) };
+  for (const l of r.lines) {
+    const it = IT[l.iid];
+    if (!it) continue;
+    const used = l.fromPantry ?? 0;
+    const bought = !l.have && d.got[l.iid] ? l.pk * l.pr.u : 0;
+    const extra = Math.max(0, bought - l.need);
+    const tracked = p[l.iid] != null;
+    let next = (p[l.iid] ?? 0) - used;
+    if (extra > 1e-6 && (tracked || !PERISHABLE.has(it.c))) next += extra;
+    if (next > 0.05) p[l.iid] = Math.round(next * 100) / 100;
+    else delete p[l.iid];
+  }
+  d.pantry = p;
 }
 
 // Items checked off in at least 3 of the last 4 weeks that aren't staples yet.

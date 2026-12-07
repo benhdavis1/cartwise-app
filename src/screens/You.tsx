@@ -10,6 +10,7 @@ import { BudgetPicker, Screen } from './parts';
 import { DislikesPick, Fold, FavoritesPick, LocationEdit, ReminderPick, StaplesPick, StoresPick } from './Setup';
 import { reminderLabel } from '../lib/reminder';
 import { cancelWeekly } from '../lib/device';
+import { PantryEdit } from './Pantry';
 import { RC } from '../data/catalog';
 
 export function You() {
@@ -20,6 +21,7 @@ export function You() {
   const weeks = state.weeks ?? [];
   const favNames = Object.keys(state.fav ?? {}).map((id) => RC[id]?.n).filter(Boolean) as string[];
   const stapleNames = Object.keys(state.staples ?? {}).map((id) => IT[id]?.n).filter(Boolean) as string[];
+  const pantryNames = Object.keys(state.pantry ?? {}).map((id) => IT[id]?.n).filter(Boolean) as string[];
   const skipNames = Object.keys(state.avoid ?? {}).map((id) => IT[id]?.n).filter(Boolean) as string[];
 
   return (
@@ -48,6 +50,9 @@ export function You() {
       </Fold>
       <Fold title="Every-week staples" sub={stapleNames.length ? stapleNames.join(', ') : 'None yet.'}>
         <StaplesPick />
+      </Fold>
+      <Fold title="Pantry" sub={pantryNames.length ? pantryNames.join(', ') : "Nothing yet. What's at home comes off the list."}>
+        <PantryEdit />
       </Fold>
       <Fold title="Foods you skip" sub={skipNames.length ? skipNames.join(', ') : 'None.'}>
         <DislikesPick />
