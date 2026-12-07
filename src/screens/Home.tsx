@@ -12,6 +12,7 @@ import { C, money, money0 } from '../components/theme';
 import { BudgetPicker, Ring, Screen, StoreLine, storeById } from './parts';
 import { NewWeekCard } from './NewWeek';
 import { SpendingCard } from './Spending';
+import { TodayCard } from './Today';
 
 export function Home() {
   const { state, result, update } = useApp();
@@ -68,6 +69,7 @@ export function Home() {
         </View>
       </View>
 
+      <TodayCard />
       <SpendingCard />
 
       {r.estimateShare > 0.05 && (

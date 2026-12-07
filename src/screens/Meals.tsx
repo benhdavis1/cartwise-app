@@ -9,6 +9,7 @@ import { C } from '../components/theme';
 import { SaleDinners } from './SaleDinners';
 import { UseItUpCard } from './Pantry';
 import { Screen } from './parts';
+import { dayDate, planDay } from '../lib/today';
 
 const DAY = ['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5', 'Day 6', 'Day 7', 'Day 8', 'Day 9', 'Day 10', 'Day 11', 'Day 12', 'Day 13', 'Day 14'];
 const SLOT_NAME = Object.fromEntries(SLOTS) as Record<Slot, string>;
@@ -26,6 +27,7 @@ export function Meals() {
     );
 
   const lockCount = Object.keys(state.locks).length;
+  const today = planDay(state.weekStart, state.settings.days);
 
   return (
     <Screen sub="Meals">
@@ -52,7 +54,7 @@ export function Meals() {
       )}
       {result.sch.map((row, d) => (
         <View key={d}>
-          <H2>{DAY[d]}</H2>
+          <H2>{DAY[d]}{state.weekStart ? ` · ${dayDate(state.weekStart, d)}` : ''}{today === d ? '  · Today' : ''}</H2>
           <Card style={{ paddingVertical: 6 }}>
             {(Object.keys(row) as Slot[]).map((s, i) => {
               const id = row[s];
