@@ -17,7 +17,7 @@ import { extrasCost } from '../lib/extras';
 import { listText } from '../lib/shareList';
 import { ExtrasEdit } from './Extras';
 
-const CAT_ORDER = ['Produce', 'Meat and fish', 'Dairy and eggs', 'Bakery', 'Pantry', 'Frozen'];
+import { AISLES, aisleOrder } from '../lib/aisles';
 
 export function ListScreen() {
   const { state, result, update } = useApp();
@@ -147,7 +147,7 @@ export function ListScreen() {
             <H2>{st.name}</H2>
             <Card style={{ paddingVertical: 4 }}>
               <StoreLine st={st} sub={st.address} right={<Text style={{ fontWeight: '800' }}>{money(result.byStore[sid] ?? 0)}</Text>} />
-              {CAT_ORDER.flatMap((cat) => {
+              {aisleOrder(state, sid).flatMap((cat) => {
                 const cl = ls.filter((l) => IT[l.iid].c === cat);
                 if (!cl.length) return [];
                 return [
@@ -181,7 +181,7 @@ export function ListScreen() {
           </View>
         )}
         <Btn small label={addingStaple ? 'Done adding' : 'Add staples'} kind={addingStaple ? 'ghost' : 'primary'} onPress={() => setAddingStaple(!addingStaple)} style={{ alignSelf: 'flex-start', marginTop: 10 }} />
-        {addingStaple && CAT_ORDER.map((cat) => {
+        {addingStaple && AISLES.map((cat) => {
           const opts = ITEMS.filter((it) => it.c === cat && !state.staples[it.id] && !state.avoid[it.id]);
           if (!opts.length) return null;
           return (

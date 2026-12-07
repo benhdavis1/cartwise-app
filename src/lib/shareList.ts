@@ -2,10 +2,10 @@
 // well in Messages and anyone can shop from it without the app.
 import { IT } from '../data/catalog';
 import { EXTRA_CATS, extraLabel, extrasCost } from './extras';
+import { aisleOrder } from './aisles';
 import type { PlanResult } from './planner';
 import type { AppState } from './types';
 
-const AISLES = ['Produce', 'Meat and fish', 'Dairy and eggs', 'Bakery', 'Pantry', 'Frozen'];
 const m = (v: number) => '$' + v.toFixed(2);
 
 export function listText(s: AppState, r: PlanResult): string {
@@ -18,7 +18,7 @@ export function listText(s: AppState, r: PlanResult): string {
     const ls = buy.filter((l) => l.sid === sid);
     if (!st || !ls.length) continue;
     out.push('', `${st.name.toUpperCase()} (${m(r.byStore[sid] ?? 0)})${st.address ? `\n${st.address}` : ''}`);
-    for (const a of AISLES) {
+    for (const a of aisleOrder(s, sid)) {
       const al = ls.filter((l) => IT[l.iid]?.c === a);
       if (!al.length) continue;
       out.push(a);

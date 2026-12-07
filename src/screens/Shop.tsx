@@ -10,9 +10,9 @@ import { ratePrice, ratingText, recordPrice, unitCompare } from '../lib/prices';
 import { useApp } from '../lib/state';
 import { Btn, Card, Chip, Note } from '../components/ui';
 import { C, money } from '../components/theme';
-import { CAT_ORDER } from './Setup';
 import { storeById } from './parts';
 import { ExtrasShop } from './Extras';
+import { aisleOrder, hasLayout, moveAisle, resetAisles } from '../lib/aisles';
 
 const num = (t: string) => parseFloat(t.replace(/[^0-9.]/g, ''));
 
@@ -62,6 +62,7 @@ export function ShopMode({ onClose }: { onClose: () => void }) {
   const [compare, setCompare] = useState(false);
   const [paid, setPaid] = useState('');
   const [logged, setLogged] = useState<Record<string, number>>({});
+  const [layout, setLayout] = useState(false);
 
   if (!result || !result.ok) return null;
   const st = storeById(state.stores, sid);
@@ -74,6 +75,7 @@ export function ShopMode({ onClose }: { onClose: () => void }) {
   const budget = state.settings.budget;
   const idx = order.indexOf(sid);
   const next = idx >= 0 && idx < order.length - 1 ? order[idx + 1] : null;
+  const aisles = aisleOrder(state, sid);
 
   const row = (l: Line) => {
     const it = IT[l.iid];
@@ -148,7 +150,30 @@ export function ShopMode({ onClose }: { onClose: () => void }) {
         </Text>
       </View>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: ins.bottom + 40 }} keyboardShouldPersistTaps="handled">
-        {CAT_ORDER.map((cat) => {
+        <Card style={{ paddingVertical: 10 }}>
+          <Pressable onPress={() => setLayout(!layout)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontWeight: '700' }}>Aisle order at {st?.name ?? 'this store'}</Text>
+              {!layout && <Note style={{ fontSize: 12.5 }} numberOfLines={1}>{hasLayout(state, sid) ? aisles.join(', ') : 'Set it once so the list follows your walk'}</Note>}
+            </View>
+            <Text style={{ color: C.g, fontWeight: '700' }}>{layout ? 'Done' : 'Change'}</Text>
+          </Pressable>
+          {layout && (
+            <View style={{ marginTop: 6 }}>
+              {aisles.map((cat, i) => (
+                <View key={cat} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 }}>
+                  <Text style={{ width: 20, color: C.mute, fontWeight: '700' }}>{i + 1}</Text>
+                  <Text style={{ flex: 1, fontWeight: '600' }}>{cat}</Text>
+                  <Btn small kind="ghost" label="Up" disabled={i === 0} onPress={() => update((d) => { moveAisle(d, sid, cat, -1); })} />
+                  <Btn small kind="ghost" label="Down" disabled={i === aisles.length - 1} onPress={() => update((d) => { moveAisle(d, sid, cat, 1); })} />
+                </View>
+              ))}
+              {hasLayout(state, sid) && <Btn small kind="ghost" label="Back to the usual order" onPress={() => update((d) => { resetAisles(d, sid); })} style={{ alignSelf: 'flex-start', marginTop: 6 }} />}
+              <Note style={{ fontSize: 12.5, marginTop: 6 }}>Saved for this store only.</Note>
+            </View>
+          )}
+        </Card>
+        {aisles.map((cat) => {
           const cl = lines.filter((l) => IT[l.iid].c === cat);
           if (!cl.length) return null;
           return (
@@ -159,7 +184,7 @@ export function ShopMode({ onClose }: { onClose: () => void }) {
           );
         })}
         {!lines.length && <Note style={{ fontSize: 14 }}>Nothing from the plan to buy at this store.</Note>}
-        <ExtrasShop cats={CAT_ORDER} />
+        <ExtrasShop cats={aisles} />
 
         <Card>
           <Text style={{ fontWeight: '800', fontSize: 16 }}>Done at {st?.name ?? 'this store'}?</Text>

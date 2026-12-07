@@ -65,6 +65,7 @@ export type AppState = {
   lifetime?: { saved: Saved; weeks: number; since: string }; // running savings total, all closed weeks
   clipLog: Record<string, { at: string; clipped: number }>; // by chain key (unused since auto-clip was dropped)
   clipIntroSeen: boolean;
+  aisles?: Record<string, string[]>; // store id -> aisle order you walk, set in shopping mode
 };
 
 // A finished week, saved when the shopper starts the next one.
