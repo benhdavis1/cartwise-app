@@ -79,18 +79,23 @@ export async function fetchShared(state: AppState, f: Fetch = fetch): Promise<Re
   }
 }
 
-export class NotSetUp extends Error {}
+// The server can't read Kroger for this store: it has no codes yet, isn't there, or can't be
+// reached. The app then falls back to the phone's own codes if it has them.
+export class NotSetUp extends Error {
+  constructor(public why: 'none' | 'unreachable') { super(why); }
+}
 
 // Today's Kroger prices for one Kroger-family store, read by the server.
 export async function krogerFromServer(st: Store, f: Fetch = fetch): Promise<RefreshResult> {
-  if (!isKrogerStore(st) || !shareable(st)) throw new NotSetUp('not a map store');
+  if (!isKrogerStore(st) || !shareable(st)) throw new NotSetUp('none');
   let res: Response;
   try {
     res = await post('kroger', { store: ref(st) }, f, 25000);
   } catch {
-    throw new KrogerError("Couldn't reach the Cartwise price server. Check your connection and try again.");
+    throw new NotSetUp('unreachable');
   }
-  if (res.status === 503) throw new NotSetUp('server has no Kroger codes');
+  if (res.status === 503) throw new NotSetUp('none');
+  if (res.status === 404 || res.status === 405) throw new NotSetUp('unreachable');
   const j = (await res.json().catch(() => ({}))) as any;
   if (res.status === 429) throw new KrogerError("Today's Kroger lookups are used up. Try again tomorrow.");
   if (!res.ok) throw new KrogerError(typeof j?.error === 'string' && res.status === 502 ? j.error : "Kroger's prices couldn't be read just now. Try again in a bit.");

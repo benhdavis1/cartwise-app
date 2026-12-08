@@ -75,6 +75,7 @@ export function LivePrices() {
       return await krogerFromServer(st);
     } catch (e) {
       if (!(e instanceof NotSetUp)) throw e;
+      if (!k && e.why === 'unreachable') throw new KrogerError("Couldn't reach the Cartwise price server. Check your connection and try again.");
       if (!k) return null;
       return refreshStore(st, k, (n, t) => setBusy(`Checking ${st.name}: ${n} of ${t}`));
     }

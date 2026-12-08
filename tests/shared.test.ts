@@ -46,6 +46,11 @@ test('two phones agreeing makes a shared price the app can use', async () => {
 test('Kroger through the server says when it is not set up yet', async () => {
   await assert.rejects(krogerFromServer(mar, server()), (e: unknown) => e instanceof NotSetUp);
   await assert.rejects(krogerFromServer(jewel, server()), (e: unknown) => e instanceof NotSetUp);
+  // No server there at all (a 404 page): the phone's own codes take over.
+  const gone = (async () => new Response('not found', { status: 404 })) as typeof fetch;
+  await assert.rejects(krogerFromServer(mar, gone), (e: unknown) => e instanceof NotSetUp && e.why === 'unreachable');
+  const off = (async () => { throw new TypeError('offline'); }) as typeof fetch;
+  await assert.rejects(krogerFromServer(mar, off), (e: unknown) => e instanceof NotSetUp && e.why === 'unreachable');
 });
 
 test('a phone id is 24 letters and digits', () => {
