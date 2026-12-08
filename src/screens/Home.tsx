@@ -53,6 +53,13 @@ export function Home() {
   const clipStores = order.filter((s) => clipTargetFor(s.chain));
   const sales = r.lines.filter((l) => !l.have && l.pr.sale != null).sort((a, b) => (b.pr.sale! - b.pr.p) * b.pk - (a.pr.sale! - a.pr.p) * a.pk);
   const saleSave = sales.reduce((a, l) => a + (l.pr.sale! - l.pr.p) * l.pk, 0);
+  // A store's total is marked "about" when much of it rests on estimated prices.
+  const estAt = (sid: string) => {
+    const ls = r.lines.filter((l) => l.sid === sid && !l.have);
+    const all = ls.reduce((a, l) => a + l.cost, 0);
+    return all ? ls.filter((l) => l.pr.kind === 'estimate').reduce((a, l) => a + l.cost, 0) / all : 0;
+  };
+  const about = (share: number) => (share >= 0.3 ? 'about ' : '');
 
   return (
     <Screen sub={where}>
@@ -66,6 +73,7 @@ export function Home() {
           </Text>
           <Text style={{ color: 'rgba(255,255,255,0.8)', marginTop: 6, lineHeight: 19 }}>
             {r.meals} meals for {people} {people === 1 ? 'person' : 'people'}, about {money(r.perServing)} a serving.{xc.total > 0 ? ` Includes ${money(xc.total)} of your own items.` : ''}
+            {r.estimateShare >= 0.3 ? ' Partly estimated.' : ''}
           </Text>
         </View>
       </View>
@@ -77,7 +85,7 @@ export function Home() {
       {r.estimateShare > 0.05 && (
         <View style={{ backgroundColor: C.ebg, borderRadius: 14, padding: 12, marginBottom: 14 }}>
           <Text style={{ color: C.est, lineHeight: 19 }}>
-            About {Math.round(r.estimateShare * 100)}% of this total is estimated from chain price levels, not checked at your stores yet. Tap an item on the List to enter what you see on the shelf.
+            About {Math.round(r.estimateShare * 100)}% of this total is estimated from chain price levels, not real prices at your stores yet. Scan a receipt or type a shelf price on the List to make it real.
           </Text>
         </View>
       )}
@@ -93,6 +101,15 @@ export function Home() {
         </Card>
       )}
 
+      {r.extra && r.extra.save > 0 && (
+        <Card>
+          <Text style={{ fontWeight: '700' }}>Added {r.extra.ids.map((id) => storeById(state.stores, id)?.name).join(' and ')}</Text>
+          <Note style={{ marginTop: 4, fontSize: 13 }}>
+            It saves about {money(r.extra.save)} this week over your usual {r.mine.length === 1 ? 'store' : 'stores'} alone. Turn it off on Stores to skip it.
+          </Note>
+        </Card>
+      )}
+
       <H2>Your trip</H2>
       <Card>
         {order.map((s, i) => {
@@ -102,7 +119,7 @@ export function Home() {
               key={s.id}
               st={s}
               sub={`${i === 0 ? 'From home' : 'Then'} about ${leg.min} min · ${r.lines.filter((l) => l.sid === s.id && !l.have).length} items`}
-              right={<Text style={{ fontWeight: '800', fontSize: 16 }}>{money(r.byStore[s.id] ?? 0)}</Text>}
+              right={<Text style={{ fontWeight: '800', fontSize: 16 }}>{about(estAt(s.id))}{money(r.byStore[s.id] ?? 0)}</Text>}
             />
           );
         })}

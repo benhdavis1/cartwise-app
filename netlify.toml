@@ -1,7 +1,13 @@
-# Netlify hosts only the waitlist page in web/. The phone app isn't built here.
-# With the base set to web/, Netlify skips a deploy when nothing in web/ changed,
-# so app updates don't use up deploys.
+# Netlify hosts the waitlist page (web/site) and the small Cartwise price server
+# (web/netlify/functions). The phone app isn't built here.
+# A deploy runs only when web/ or the app code the server shares changes, so app-only
+# updates don't use up deploys (each one costs free-plan credits).
 [build]
   base = "web"
-  publish = "."
-  command = "echo Waitlist page, nothing to build"
+  publish = "site"
+  command = "echo Nothing to build"
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ../src/lib/kroger.ts ../src/lib/geo.ts ../src/lib/types.ts ../src/data/catalog.ts ../src/data/chains.ts"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"

@@ -2,6 +2,7 @@
 // so the same logic can run in the app, on a server, or in tests.
 import { BASE_CHECKED_ON, IT, ITEMS, RC, RECIPES, SLOTS, type Recipe, type Slot } from '../data/catalog';
 import { chainByKey } from '../data/chains';
+import { miles } from './geo';
 import type { AppState, Price, Store } from './types';
 
 type Prices = Record<string, Record<string, Price>>;
@@ -20,6 +21,8 @@ export type PlanResult =
       byStore: Record<string, number>;
       perServing: number;
       estimateShare: number; // share of the total that is estimated
+      mine: string[]; // the shopper's own stores (set, or guessed from receipts and trips)
+      extra?: { ids: string[]; save: number }; // stores beyond yours in the plan, and what they save over yours alone
       oneStore: { id: string; cost: number }[];
       splits: SplitOption[]; // cheapest way to buy this same week at exactly 1, 2 and 3 stores
       meals: number;
@@ -31,12 +34,7 @@ export type SplitOption = { k: number; ids: string[]; cost: number; drive: numbe
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
 // ---------- distance and drive time ----------
-export function miles(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
-  const R = 3958.8, t = (x: number) => (x * Math.PI) / 180;
-  const dl = t(b.lat - a.lat), dg = t(b.lng - a.lng);
-  const h = Math.sin(dl / 2) ** 2 + Math.cos(t(a.lat)) * Math.cos(t(b.lat)) * Math.sin(dg / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
-}
+export { miles };
 // Road distance is roughly 1.3x straight-line; 20 mph average plus 2 min to park.
 export const driveMin = (mi: number) => Math.round(((mi * 1.3) / 20) * 60 + 2);
 export function minutesFromHome(st: Store, home: { lat: number; lng: number } | null) {
@@ -45,19 +43,40 @@ export function minutesFromHome(st: Store, home: { lat: number; lng: number } | 
 }
 
 // ---------- prices ----------
+const dayOf = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+// How many of the item's units are in the pack a typed price at this store is for.
+export function packUnits(st: Store, iid: string): number {
+  const it = IT[iid], ch = chainByKey(st.chain);
+  const lv = st.live?.[iid], ck = st.checked?.[iid];
+  return lv ? lv.u : ck ? ck.u : it.u * (ch.bulk ? it.cm ?? 3 : 1);
+}
+
+// Where a price comes from, most trusted first: what you typed or scanned, Kroger's price for
+// that store today, prices other shoppers saw at that store, prices checked on the store's site,
+// other shoppers' prices at the same chain nearby, the reference basket, then an estimate.
 export function priceOf(st: Store, iid: string, state: AppState): Price {
   const it = IT[iid], ch = chainByKey(st.chain);
   const mult = ch.bulk ? it.cm ?? 3 : 1;
   const user = state.userPrices[st.id]?.[iid];
   const ck = st.checked?.[iid];
   const lv = st.live?.[iid];
+  const sh = state.shared?.[st.id]?.[iid];
   if (user == null && lv) {
-    const day = st.liveAt ? new Date(st.liveAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'today';
+    const day = st.liveAt ? dayOf(st.liveAt) : 'today';
     return { p: lv.p, u: lv.u, kind: 'checked', lb: lv.lb, sale: lv.p < lv.reg ? lv.reg : undefined,
       src: `Kroger price for this store, ${day}${lv.p < lv.reg ? ` (on sale, usually $${lv.reg.toFixed(2)})` : ''}` };
   }
-  if (user != null) return { p: user, u: lv ? lv.u : ck ? ck.u : it.u * mult, kind: 'yours', lb: lv ? lv.lb : ck ? ck.lb : `${it.n}, ${it.sz}`, src: 'You entered this price' };
+  if (user != null) return { p: user, u: packUnits(st, iid), kind: 'yours', lb: lv ? lv.lb : ck ? ck.lb : `${it.n}, ${it.sz}`, src: 'You entered this price' };
+  const shared = (x: NonNullable<typeof sh>): Price => ({
+    p: r2(x.pu * it.u * mult), u: it.u * mult, kind: 'checked', lb: `${it.n}, ${it.sz}`,
+    src: x.scope === 'store'
+      ? `Seen at this store by ${x.n} Cartwise shoppers, latest ${dayOf(x.at)}`
+      : `Seen at ${ch.name} stores nearby by ${x.n} Cartwise shoppers, latest ${dayOf(x.at)}`,
+  });
+  if (sh?.scope === 'store') return shared(sh);
   if (ck) return { p: ck.p, u: ck.u, kind: 'checked', lb: ck.lb, src: st.checkedSrc ?? 'Checked on the store site' };
+  if (sh) return shared(sh);
   if (st.reference || st.chain === 'marianos')
     return { p: it.p, u: it.u, kind: 'checked', lb: `${it.n}, ${it.sz}`, src: `marianos.com online price, ${BASE_CHECKED_ON}` };
   const p = r2(it.p * mult * ch.idx);
@@ -159,25 +178,32 @@ function needsOf(sch: Record<string, string | null>[], state: AppState) {
   for (const iid in state.pantry ?? {}) if (n[iid] != null) n[iid] = Math.max(0, n[iid] - (state.pantry[iid] ?? 0));
   return n;
 }
+// An estimated price has to beat a real one by this much to win: estimates can be off, and
+// a real price you can count on is worth more than a guess that looks a little cheaper.
+export const EST_MARGIN = 0.1;
+const trust = (pr: Price) => (pr.kind === 'estimate' ? 1 + EST_MARGIN : 1);
+
+// total is what the food costs; adj adds the margin on estimated prices, for choosing stores.
 function basket(need: Record<string, number>, ids: string[], PR: Prices, state: AppState, detail = false) {
-  let total = 0;
+  let total = 0, adj = 0;
   const lines: Line[] = [];
   for (const iid in need) {
     const q = need[iid];
     if (q <= 1e-9) continue;
-    let best: { pk: number; cost: number; pr: Price } | null = null, bestId = '';
+    let best: { pk: number; cost: number; pr: Price } | null = null, bestId = '', bestAdj = Infinity;
     for (const sid of ids) {
       const pr = PR[sid][iid];
       const pk = Math.max(1, Math.ceil(q / pr.u - 1e-9));
-      const cost = pk * pr.p;
-      if (!best || cost < best.cost - 1e-9) { best = { pk, cost, pr }; bestId = sid; }
+      const cost = pk * pr.p, a = cost * trust(pr);
+      if (!best || a < bestAdj - 1e-9) { best = { pk, cost, pr }; bestId = sid; bestAdj = a; }
     }
     if (!best) continue;
     if (state.have[iid]) { if (detail) lines.push({ iid, sid: bestId, need: q, pk: best.pk, pr: best.pr, cost: 0, have: true }); continue; }
     total += best.cost;
+    adj += bestAdj;
     if (detail) lines.push({ iid, sid: bestId, need: q, ...best });
   }
-  return { total, lines };
+  return { total, adj, lines };
 }
 // A favorite counts as much more appealing, so it stays in the plan whenever the budget allows.
 const FAV_BONUS = 4;
@@ -240,9 +266,28 @@ function route(ids: string[], state: AppState): Route {
   }
   return best!;
 }
-function score(ids: string[], cost: number, rt: Route, state: AppState) {
-  if (state.settings.objective === 'cheapest') return cost + rt.drive * 0.0001 + ids.length * 0.00001;
-  return cost + (state.settings.timeValue * (rt.drive + 15 * ids.length)) / 60;
+// A store that isn't one of yours has to save at least this much a week to join the plan.
+export const EXTRA_STORE = 5;
+function score(ids: string[], cost: number, rt: Route, state: AppState, mine: Set<string>) {
+  const extra = mine.size ? ids.filter((id) => !mine.has(id)).length * EXTRA_STORE : 0;
+  if (state.settings.objective === 'cheapest') return cost + extra + rt.drive * 0.0001 + ids.length * 0.00001;
+  return cost + extra + (state.settings.timeValue * (rt.drive + 15 * ids.length)) / 60;
+}
+
+// The shopper's own stores: the ones they marked, or else the ones they've scanned receipts,
+// typed prices or logged trips at (last 4 months).
+export function myStores(state: AppState, now = Date.now()): { ids: Set<string>; guessed: boolean } {
+  const here = new Set(state.stores.map((s) => s.id));
+  const set = Object.keys(state.mine ?? {}).filter((id) => here.has(id));
+  if (set.length) return { ids: new Set(set), guessed: false };
+  const out = new Set<string>();
+  for (const sid in state.userPrices ?? {}) if (here.has(sid) && Object.keys(state.userPrices[sid]).length) out.add(sid);
+  for (const t of state.trips ?? []) {
+    if (now - Date.parse(t.at) > 120 * 864e5) continue;
+    const hits = state.stores.filter((s) => s.name === t.store);
+    if (hits.length) out.add(hits.sort((a, b) => minutesFromHome(a, state.place) - minutesFromHome(b, state.place))[0].id);
+  }
+  return { ids: out, guessed: true };
 }
 export function allowedIds(state: AppState) {
   return state.stores
@@ -259,10 +304,12 @@ export function plan(state: AppState): PlanResult {
   if (!allowed.length) return { ok: false, msg: 'Pick at least one store to shop at.' };
   if (servingsPerMeal(state) <= 0) return { ok: false, msg: 'Add at least one person.' };
   if (!activeSlots(state).length) return { ok: false, msg: 'Turn on at least one meal.' };
+  // Your own stores only count when you still shop there (they're turned on).
+  const mine = new Set([...myStores(state).ids].filter((id) => allowed.includes(id)));
   if (allowed.length > MAX_CANDIDATES) {
     const by = (id: string) => state.stores.find((s) => s.id === id)!;
     allowed = allowed
-      .map((id) => ({ id, m: minutesFromHome(by(id), state.place) }))
+      .map((id) => ({ id, m: minutesFromHome(by(id), state.place) - (mine.has(id) ? 1e6 : 0) }))
       .sort((a, b) => a.m - b.m)
       .slice(0, MAX_CANDIDATES)
       .map((x) => x.id);
@@ -289,8 +336,8 @@ export function plan(state: AppState): PlanResult {
     const need = needsOf(schedule(sl, state), state);
     let best: { ids: string[]; cost: number; rt: Route; sc: number } | null = null;
     for (const c of combos(allowed, k)) {
-      const cost = basket(need, c, PR, state).total, rt = route(c, state), sc = score(c, cost, rt, state);
-      if (!best || sc < best.sc - 1e-9) best = { ids: c, cost, rt, sc };
+      const b = basket(need, c, PR, state), rt = route(c, state), sc = score(c, b.adj, rt, state, mine);
+      if (!best || sc < best.sc - 1e-9) best = { ids: c, cost: b.total, rt, sc };
     }
     return best!;
   };
@@ -303,17 +350,20 @@ export function plan(state: AppState): PlanResult {
   const byStore: Record<string, number> = {};
   for (const l of bk.lines) byStore[l.sid] = (byStore[l.sid] ?? 0) + l.cost;
   const splits: SplitOption[] = [];
+  let prevAdj = Infinity;
   for (let k = 1; k <= Math.min(3, allowed.length); k++) {
-    let best: { ids: string[]; cost: number } | null = null;
+    let best: { ids: string[]; cost: number; adj: number } | null = null;
     for (const c of combos(allowed, k)) {
       if (c.length !== k) continue;
-      const cost = basket(need, c, PR, state).total;
-      if (!best || cost < best.cost - 0.004) best = { ids: c, cost };
+      const b = basket(need, c, PR, state);
+      if (!best || b.adj < best.adj - 0.004) best = { ids: c, cost: b.total, adj: b.adj };
     }
     if (!best) continue;
     // An extra store that saves under a dollar isn't worth the stop, so it isn't offered.
+    // Savings that rest on estimates count for less.
     const prev = splits[splits.length - 1];
-    if (prev && best.cost > prev.cost - 1) break;
+    if (prev && best.adj > prevAdj - 1) break;
+    prevAdj = best.adj;
     const by: Record<string, number> = {};
     for (const l of basket(need, best.ids, PR, state, true).lines) by[l.sid] = (by[l.sid] ?? 0) + l.cost;
     splits.push({ k, ids: best.ids, cost: best.cost, drive: route(best.ids, state).drive, save: 0, byStore: by });
@@ -334,23 +384,36 @@ export function plan(state: AppState): PlanResult {
     }
   }
   const est = bk.lines.filter((l) => !l.have && l.pr.kind === 'estimate').reduce((a, l) => a + l.cost, 0);
+  // Stores beyond yours: what your own stores alone would cost for the same food.
+  let extra: { ids: string[]; save: number } | undefined;
+  const outside = bc.ids.filter((id) => !mine.has(id));
+  if (mine.size && outside.length) {
+    const own = [...mine];
+    let alone = Infinity;
+    for (const c of combos(own, Math.min(state.settings.maxStores, own.length))) alone = Math.min(alone, basket(need, c, PR, state).total);
+    extra = { ids: outside, save: Math.max(0, alone - bk.total) };
+  }
   const meals = sch.reduce((a, row) => a + Object.values(row).filter(Boolean).length, 0);
   return {
     ok: true, sch, lines: bk.lines, total: bk.total, ids: bc.ids, rt: bc.rt, byStore, meals,
     perServing: meals ? bk.total / (meals * servingsPerMeal(state)) : 0,
     estimateShare: bk.total ? est / bk.total : 0,
+    mine: [...mine],
+    extra,
     oneStore: allowed.map((id) => ({ id, cost: basket(need, [id], PR, state).total })).sort((a, b) => a.cost - b.cost),
     splits,
   };
 }
 
 // Stores whose prices were read for that exact store (not estimated from a chain level).
-export const hasCheckedPrices = (st: Store) => Object.keys(st.live ?? {}).length > 0 || !!st.reference || st.chain === 'marianos' || Object.keys(st.checked ?? {}).length > 0;
+export const hasCheckedPrices = (st: Store, state?: Pick<AppState, 'shared'>) =>
+  Object.keys(st.live ?? {}).length > 0 || !!st.reference || st.chain === 'marianos' || Object.keys(st.checked ?? {}).length > 0 ||
+  Object.keys(state?.shared?.[st.id] ?? {}).length > 0;
 
 // The same plan, limited to stores with checked prices, so an estimate-heavy plan
 // can be compared with one the shopper can trust today.
 export function planCheckedOnly(state: AppState): PlanResult | null {
-  const checked = state.stores.filter(hasCheckedPrices).map((s) => s.id);
+  const checked = state.stores.filter((s) => hasCheckedPrices(s, state)).map((s) => s.id);
   if (!checked.length) return null;
   const allowed: Record<string, boolean> = {};
   for (const s of state.stores) allowed[s.id] = checked.includes(s.id) && state.allowed[s.id] !== false;

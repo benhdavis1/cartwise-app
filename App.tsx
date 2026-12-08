@@ -11,6 +11,7 @@ import { Home } from './src/screens/Home';
 import { ListScreen } from './src/screens/List';
 import { Meals } from './src/screens/Meals';
 import { Onboarding } from './src/screens/Onboarding';
+import { SharedSync } from './src/screens/SharedSync';
 import { Stores } from './src/screens/Stores';
 import { You } from './src/screens/You';
 
@@ -50,6 +51,7 @@ function Shell() {
   return (
     <NavProvider value={nav}>
       <View style={{ flex: 1, backgroundColor: C.bg }}>
+        <SharedSync />
         <Body />
         <View
           style={{

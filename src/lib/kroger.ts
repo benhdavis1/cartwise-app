@@ -11,7 +11,7 @@
 // Limits on the free tier: Products 10,000 calls a day, Locations 1,600 a day.
 import { ITEMS, type Item } from '../data/catalog';
 import { chainByKey } from '../data/chains';
-import { miles } from './planner';
+import { miles } from './geo';
 import type { LivePrice, Store } from './types';
 
 export type KrogerKeys = { id: string; secret: string };
@@ -35,6 +35,27 @@ export const TERMS: Record<string, string> = {
   blackbeans: 'black beans 15 oz', dicedtom: 'diced tomatoes 14.5 oz', soup: 'condensed tomato soup', shells: 'taco shells 12',
   salsa: 'medium salsa 16 oz', mayo: 'mayonnaise 30 oz', berries: 'frozen mixed berries 16 oz', frozenveg: 'frozen mixed vegetables 12 oz',
 };
+
+// Other words to try when the first search finds nothing with a usable price and size.
+// Only items that miss cost the extra searches.
+export const MORE: Record<string, string[]> = {
+  eggs: ['large eggs'], milk: ['2% reduced fat milk'], yogurt: ['greek yogurt plain'], butter: ['butter sticks'],
+  cheddar: ['cheddar cheese shredded'], amcheese: ['american singles', 'american cheese'], stringcheese: ['mozzarella string cheese'],
+  hummus: ['hummus'], banana: ['banana'], apples: ['gala apples', 'apples bag'], salad: ['salad mix', 'iceberg lettuce'],
+  tomato: ['tomatoes on the vine', 'tomato'], carrots: ['baby carrots'], broccoli: ['broccoli', 'broccoli florets'],
+  potatoes: ['russet potatoes'], onions: ['yellow onions'], pepper: ['bell pepper'], chicken: ['chicken breast'],
+  thighs: ['boneless skinless chicken thighs', 'chicken thighs'], beef: ['ground beef'], turkey: ['deli turkey breast', 'oven roasted turkey breast'],
+  salmon: ['salmon fillet', 'salmon'], tuna: ['tuna in water'], bread: ['wheat bread'], buns: ['hamburger buns'],
+  tortillas: ['flour tortillas'], oats: ['old fashioned oats', 'rolled oats'], cereal: ['toasted whole grain oat cereal', 'oat cereal'],
+  granola: ['granola'], pancake: ['pancake mix', 'buttermilk pancake mix'], pb: ['peanut butter'], spaghetti: ['spaghetti'],
+  marinara: ['pasta sauce'], rice: ['white rice'], blackbeans: ['black beans'], dicedtom: ['diced tomatoes'], soup: ['tomato soup'],
+  shells: ['hard taco shells'], salsa: ['salsa'], mayo: ['mayonnaise'], berries: ['frozen berry blend', 'frozen strawberries'],
+  frozenveg: ['frozen mixed vegetables', 'frozen vegetables'],
+};
+
+// About how much one of these weighs, in ounces, so "each" and "per lb" can be compared
+// (stores sell broccoli and tomatoes either way).
+const EACH_OZ: Record<string, number> = { tomato: 3, broccoli: 10, pepper: 6, banana: 5.3, apples: 6, onions: 8, potatoes: 8 };
 
 // ---------- package sizes ----------
 export type Size = { q: number; dim: 'wt' | 'vol' | 'ct' };
@@ -67,10 +88,22 @@ export function sizeRatio(it: Item, theirs: string | undefined): number | null {
   // Our size has no number (loaf, bag, giant box): a package is a package.
   if (!ours) return /loaf|bag|box/.test(it.sz) ? 1 : null;
   if (!t) return null;
-  // A gallon of milk sold by weight on the label still counts: 1 gal ~ 128 fl oz ~ 133 oz.
-  if (ours.dim !== t.dim) return null;
-  const r = t.q / ours.q;
-  return r >= 0.4 && r <= 2.5 ? r : null;
+  let a = ours.q, b = t.q, lo = 0.4, hi = 2.5;
+  if (ours.dim !== t.dim) {
+    const dims = ours.dim + t.dim;
+    // A gallon of milk labeled by weight still counts: a fluid ounce weighs about 1.04 oz.
+    if (dims === 'volwt') a *= 1.04;
+    else if (dims === 'wtvol') b *= 1.04;
+    // Produce sold "each" in one place and by the pound in another: a price per pound is a
+    // price for a pound's worth, however many that is.
+    else if (EACH_OZ[it.id] && (dims === 'ctwt' || dims === 'wtct')) {
+      if (dims === 'ctwt') a *= EACH_OZ[it.id];
+      else b *= EACH_OZ[it.id];
+      lo = 0.1; hi = 10;
+    } else return null;
+  }
+  const r = b / a;
+  return r >= lo && r <= hi ? r : null;
 }
 
 // ---------- API calls ----------
@@ -163,29 +196,40 @@ export function pickProduct(it: Item, rows: any[]): LivePrice | null {
   return best?.lp ?? null;
 }
 
-export async function priceItem(it: Item, loc: string, tok: string, f: Fetch = fetch): Promise<LivePrice | null> {
-  const term = encodeURIComponent(TERMS[it.id] ?? it.n);
-  const j = await get(`/products?filter.term=${term}&filter.locationId=${loc}&filter.limit=10`, tok, f);
-  return pickProduct(it, j?.data ?? []);
+// Tries the main search words first, then the others, until one finds a usable product.
+export async function priceItem(it: Item, loc: string, tok: string, f: Fetch = fetch, until = Infinity): Promise<LivePrice | null> {
+  const terms = [TERMS[it.id] ?? it.n, ...(MORE[it.id] ?? [])];
+  for (const [n, t] of terms.entries()) {
+    if (n > 0 && Date.now() > until) break;
+    const j = await get(`/products?filter.term=${encodeURIComponent(t)}&filter.locationId=${loc}&filter.limit=20`, tok, f);
+    const lp = pickProduct(it, j?.data ?? []);
+    if (lp) return lp;
+  }
+  return null;
 }
 
-export type RefreshResult = { storeId: string; loc: string | null; prices: Record<string, LivePrice>; matched: number; tried: number };
+// missing: item ids with no usable match. partial: stopped early to stay within a time limit.
+export type RefreshResult = { storeId: string; loc: string | null; prices: Record<string, LivePrice>; matched: number; tried: number; missing: string[]; partial?: boolean };
+export type RefreshOpts = { workers?: number; deadline?: number /* ms since epoch */ };
 
 // Refreshes one store. Runs a few searches at a time so a whole basket takes seconds, not minutes.
-export async function refreshStore(st: Store, keys: KrogerKeys, onStep?: (done: number, total: number) => void, f: Fetch = fetch): Promise<RefreshResult> {
+export async function refreshStore(st: Store, keys: KrogerKeys, onStep?: (done: number, total: number) => void, f: Fetch = fetch, opts: RefreshOpts = {}): Promise<RefreshResult> {
   const tok = await token(keys, f);
   const loc = st.krogerLoc ?? (await findLocation(st, tok, f));
-  const out: RefreshResult = { storeId: st.id, loc, prices: {}, matched: 0, tried: ITEMS.length };
+  const out: RefreshResult = { storeId: st.id, loc, prices: {}, matched: 0, tried: ITEMS.length, missing: [] };
   if (!loc) return out;
+  const until = opts.deadline ?? Infinity;
   let i = 0, done = 0;
   const worker = async () => {
     while (i < ITEMS.length) {
+      if (Date.now() > until) { out.partial = true; return; }
       const it = ITEMS[i++];
-      const lp = await priceItem(it, loc, tok, f);
+      const lp = await priceItem(it, loc, tok, f, until);
       if (lp) { out.prices[it.id] = lp; out.matched++; }
       onStep?.(++done, ITEMS.length);
     }
   };
-  await Promise.all([worker(), worker(), worker(), worker()]);
+  await Promise.all(Array.from({ length: opts.workers ?? 4 }, worker));
+  out.missing = ITEMS.filter((it) => !out.prices[it.id]).map((it) => it.id);
   return out;
 }

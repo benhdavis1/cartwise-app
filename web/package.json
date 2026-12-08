@@ -1,0 +1,9 @@
+{
+  "name": "cartwise-web",
+  "private": true,
+  "description": "The Cartwise waitlist page (site/) and price server (netlify/functions/), hosted on Netlify.",
+  "type": "module",
+  "dependencies": {
+    "@netlify/blobs": "11.1.12"
+  }
+}

@@ -23,7 +23,8 @@ test('sizes compare only when they are the same kind and close', () => {
   assert.equal(sizeRatio(IT.eggs, '18 ct'), 1.5);
   assert.equal(sizeRatio(IT.milk, '1/2 gal'), 0.5); // a half gallon is half our gallon
   assert.equal(sizeRatio(IT.milk, '1 gal'), 1);
-  assert.equal(sizeRatio(IT.tomato, '1 lb'), null); // "each" vs a per-pound price: skip
+  assert.ok(Math.abs(sizeRatio(IT.tomato, '1 lb')! - 16 / 3) < 1e-9); // a pound of tomatoes is about 5
+  assert.equal(sizeRatio(IT.eggs, '1 lb'), null); // eggs aren't sold by the pound
   assert.equal(sizeRatio(IT.bread, '20 oz'), 1); // a loaf is a loaf
   assert.equal(sizeRatio(IT.yogurt, '5.3 oz'), null); // a single cup is not a 32 oz tub
 });
@@ -97,4 +98,29 @@ test('live prices beat estimates and show sales in the plan', () => {
   assert.equal(pr.sale, 2.49);
   assert.match(pr.src, /Kroger price for this store/);
   assert.ok(plan(s).ok);
+});
+
+test('produce sold each in one place and by the pound in another still matches', () => {
+  assert.ok(Math.abs(sizeRatio(IT.broccoli, '1 lb')! - 1.6) < 1e-9);
+  assert.ok(sizeRatio(IT.tomato, '1 lb'));
+  assert.ok(sizeRatio(IT.milk, '128 oz'));
+  assert.equal(sizeRatio(IT.eggs, '1 lb'), null);
+});
+
+test('a miss tries other search words before giving up', async () => {
+  forgetToken();
+  const seen: string[] = [];
+  const f = async (url: string): Promise<Response> => {
+    const json = (b: unknown) => new Response(JSON.stringify(b), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    if (url.endsWith('/connect/oauth2/token')) return json({ access_token: 'tok', expires_in: 1800 });
+    if (url.includes('/locations?')) return json({ data: [{ locationId: '1', geolocation: { latitude: 41.9, longitude: -87.65 } }] });
+    seen.push(decodeURIComponent(url.match(/filter\.term=([^&]+)/)![1]));
+    if (url.includes(encodeURIComponent('tomatoes on the vine'))) return json({ data: [{ productId: 't', description: 'Tomatoes on the Vine', items: [{ size: '1 lb', price: { regular: 2.99 } }] }] });
+    return json({ data: [] });
+  };
+  const r = await refreshStore(store(), { id: 'a', secret: 'b' }, undefined, f as typeof fetch);
+  assert.ok(r.prices.tomato);
+  assert.ok(seen.indexOf('roma tomato') < seen.indexOf('tomatoes on the vine'));
+  assert.ok(r.missing.includes('eggs'));
+  assert.equal(r.missing.length, ITEMS.length - 1);
 });

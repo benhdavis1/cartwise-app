@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { Switch, Text, View } from 'react-native';
+import { Pressable, Switch, Text, View } from 'react-native';
 import { chainByKey } from '../data/chains';
 import { clipTargetFor } from '../lib/clip';
-import { minutesFromHome, miles } from '../lib/planner';
+import { EXTRA_STORE, minutesFromHome, miles, myStores } from '../lib/planner';
 import { useNav } from '../lib/nav';
 import { useApp } from '../lib/state';
 import { Btn, Card, H2, Note } from '../components/ui';
@@ -25,6 +25,15 @@ export function Stores() {
   const [changing, setChanging] = useState(!state.place);
   const hasClub = state.stores.some((s) => chainByKey(s.chain).member);
   const inPlan = new Set(result && result.ok ? result.ids : []);
+  const mine = myStores(state);
+  const toggleMine = (id: string) =>
+    update((d) => {
+      // The first star replaces the guess: start from the guessed stores so none are lost.
+      if (!Object.keys(d.mine ?? {}).length) d.mine = Object.fromEntries([...mine.ids].map((x) => [x, 1 as const]));
+      d.mine = d.mine ?? {};
+      if (d.mine[id]) delete d.mine[id];
+      else d.mine[id] = 1;
+    });
 
   return (
     <Screen sub="Stores">
@@ -53,7 +62,10 @@ export function Stores() {
       )}
 
       <H2>Stores near you</H2>
-      <Note style={{ marginBottom: 10 }}>Turn off any store you won't shop at. Cartwise compares the nearest 8 that are on.</Note>
+      <Note style={{ marginBottom: 10 }}>
+        Star the stores you usually shop at: Cartwise plans with them first and adds another only when it saves at least ${EXTRA_STORE} a week.
+        {mine.guessed && mine.ids.size ? ' The stars now are a guess from your receipts and trips.' : ''} Turn off any store you won't shop at.
+      </Note>
       <Card style={{ paddingVertical: 6 }}>
         {state.stores.map((s, i) => {
           const ch = chainByKey(s.chain);
@@ -63,11 +75,14 @@ export function Stores() {
           const liveCount = Object.keys(s.live ?? {}).length;
           const checkedCount = liveCount || (s.checked ? Object.keys(s.checked).length : s.reference || s.chain === 'marianos' ? 42 : 0);
           const typed = Object.keys(state.userPrices[s.id] ?? {}).length;
+          const sharedN = Object.keys(state.shared?.[s.id] ?? {}).length;
+          const star = mine.ids.has(s.id);
           const bits = [
             mi != null ? `${mi.toFixed(1)} mi, about ${minutesFromHome(s, state.place)} min` : null,
             ch.key === 'other' ? 'Unknown chain, average prices assumed' : `${priceLevel(ch.idx)}${ch.cb ? '' : ' (rough guess)'}`,
             checkedCount ? `${checkedCount} prices ${liveCount ? 'from Kroger' : 'checked'}` : null,
             typed ? `${typed} typed by you` : null,
+            sharedN ? `${sharedN} from other shoppers` : null,
             inPlan.has(s.id) ? 'In your plan' : null,
           ].filter(Boolean);
           const clip = clipTargetFor(s.chain);
@@ -76,7 +91,14 @@ export function Stores() {
               <StoreLine
                 st={s}
                 sub={bits.join(' · ')}
-                right={<Switch value={on} onValueChange={(v) => update((d) => { d.allowed[s.id] = v; })} trackColor={{ true: C.g }} accessibilityLabel={`Shop at ${s.name}`} />}
+                right={
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Pressable onPress={() => toggleMine(s.id)} hitSlop={8} accessibilityRole="button" accessibilityLabel={star ? `${s.name} is one of your stores` : `Make ${s.name} one of your stores`}>
+                      <Text style={{ fontSize: 22, color: star ? C.g : C.mute }}>{star ? '★' : '☆'}</Text>
+                    </Pressable>
+                    <Switch value={on} onValueChange={(v) => update((d) => { d.allowed[s.id] = v; })} trackColor={{ true: C.g }} accessibilityLabel={`Shop at ${s.name}`} />
+                  </View>
+                }
               />
               {clip && (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginLeft: 46, marginBottom: 10 }}>

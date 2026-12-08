@@ -46,7 +46,14 @@ Every price is labeled:
 - **yours**: typed by you from the shelf;
 - **estimate**: the reference price times the chain's price level. Levels marked as survey levels come from Consumers' Checkbook; the rest are rough guesses.
 
-- **live (Kroger)**: for Kroger-family stores (Kroger, Mariano's, Ralphs, Fred Meyer and the rest), Stores > Real prices reads today's price at that exact store from Kroger's public Products API, sale price included. It needs the client ID and secret of the shopper's own free Kroger developer app, pasted into the app and kept on the phone (`src/lib/kroger.ts`). Items whose package size can't be matched keep their estimate. A public release must move the secret to a small server.
+- **live (Kroger)**: for Kroger-family stores (Kroger, Mariano's, Ralphs, Fred Meyer and the rest), Stores > Real prices reads today's price at that exact store from Kroger's public Products API, sale price included. The Cartwise price server holds the Kroger codes and reads each store at most once a day (`web/README.md`), so nobody needs codes of their own. Until the server has codes, a shopper can paste codes from their own free Kroger developer app, kept on the phone. Items with no usable match keep their estimate, and the card names them. Each item has backup search words, and produce sold each in one place and by the pound in another is compared by its usual weight (`src/lib/kroger.ts`).
+- **shared**: prices other Cartwise shoppers scanned or typed, once at least two agree, at that exact store or the same chain nearby (`src/lib/shared.ts`, turned off under You > Share prices).
+
+The planner trusts prices in this order: yours, Kroger's for that store, shared at that store, checked, shared at the chain nearby, the reference basket, then an estimate. An estimate has to be 10% cheaper than a real price to win, so the plan leans on prices you can count on, and totals that rest mostly on estimates say "about".
+
+### Your stores
+
+Star the stores you usually shop at on Stores. The plan starts from them and adds another store only when it saves at least $5 a week (plus your time, in the balanced setting), and Home says what the extra stop saves. With no stars, Cartwise guesses your stores from your receipts, typed prices and logged trips.
 
 ### Nationwide
 
@@ -111,13 +118,13 @@ Everything Cartwise knows lives only on the phone. Under You > Back up and resto
 
 ## Waitlist page
 
-`web/index.html` is a simple Cartwise landing page with a join-the-waitlist email box. It's set up for Netlify, which hosts it and keeps the sign-ups for free: see `web/README.md` for the one-time steps.
+`web/site/index.html` is a simple Cartwise landing page with a join-the-waitlist email box. It's set up for Netlify, which hosts it and keeps the sign-ups for free. The same free Netlify project runs the small price server for shared prices and Kroger prices (`web/netlify/`). See `web/README.md` for both.
 
 ## For developers
 
 ```
 npm install
-npm test            # planner and splits, staples and weeks, meals from sales, nationwide store parsing, chain matching, coupon pages, Kroger prices on a fake API
+npm test            # planner and splits, staples and weeks, meals from sales, nationwide store parsing, chain matching, coupon pages, Kroger prices on a fake API, the price server with an in-memory store
 npm run typecheck
 npx expo start      # dev server for Expo Go
 npx expo export --platform ios   # check the iPhone bundle builds

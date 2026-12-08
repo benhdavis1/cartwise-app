@@ -1,13 +1,14 @@
-// "Real prices" card on the Stores screen: paste Kroger developer codes once, then update
-// Kroger-family store prices (Kroger, Mariano's, Ralphs...) straight from Kroger.
-// The codes are kept in their own spot on the phone, apart from the plan, and never leave it
-// except to sign in to Kroger's API.
+// "Real prices" card on the Stores screen: today's Kroger-family store prices (Kroger, Mariano's,
+// Ralphs...), read through the Cartwise price server, which holds the Kroger codes. Until the
+// server has codes, a shopper can still paste codes from their own Kroger developer app; those
+// stay on the phone and are only used to sign in to Kroger's API.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import { chainByKey } from '../data/chains';
-import { ITEMS } from '../data/catalog';
-import { isKrogerStore, KrogerError, forgetToken, refreshStore, type KrogerKeys } from '../lib/kroger';
+import { IT, ITEMS } from '../data/catalog';
+import { isKrogerStore, KrogerError, forgetToken, refreshStore, type KrogerKeys, type RefreshResult } from '../lib/kroger';
+import { krogerFromServer, NotSetUp } from '../lib/shared';
 import { minutesFromHome } from '../lib/planner';
 import { useApp } from '../lib/state';
 import { Btn, Card, Note } from '../components/ui';
@@ -26,6 +27,8 @@ export function LivePrices() {
   const [secret, setSecret] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null);
+  const [own, setOwn] = useState(false); // showing the boxes for your own codes
+  const [show, setShow] = useState(false); // showing saved codes, to copy them
 
   useEffect(() => {
     AsyncStorage.getItem(KEYS)
@@ -56,22 +59,38 @@ export function LivePrices() {
     const k = { id: id.trim(), secret: secret.trim() };
     if (!k.id || !k.secret) { setMsg({ text: 'Paste both the client ID and the client secret.', bad: true }); return; }
     await AsyncStorage.setItem(KEYS, JSON.stringify(k)).catch(() => {});
-    setKeys(k); setId(''); setSecret(''); setMsg(null);
+    setKeys(k); setId(''); setSecret(''); setMsg(null); setOwn(false);
     run(k);
   };
 
   const remove = async () => {
     await AsyncStorage.removeItem(KEYS).catch(() => {});
-    forgetToken(); setKeys(null); setMsg(null);
+    forgetToken(); setKeys(null); setMsg(null); setShow(false);
   };
 
-  const run = async (k: KrogerKeys) => {
+  // The server first; your own codes only if the server has none yet (or the store isn't on the map).
+  const read = async (st: (typeof kStores)[number], k: KrogerKeys | null): Promise<RefreshResult | null> => {
+    try {
+      setBusy(`Checking ${st.name}…`);
+      return await krogerFromServer(st);
+    } catch (e) {
+      if (!(e instanceof NotSetUp)) throw e;
+      if (!k) return null;
+      return refreshStore(st, k, (n, t) => setBusy(`Checking ${st.name}: ${n} of ${t}`));
+    }
+  };
+
+  const run = async (k: KrogerKeys | null) => {
     setMsg(null);
     const done: string[] = [];
     try {
       for (const st of kStores) {
-        setBusy(`Checking ${st.name}…`);
-        const r = await refreshStore(st, k, (n, t) => setBusy(`Checking ${st.name}: ${n} of ${t}`));
+        const r = await read(st, k);
+        if (!r) {
+          done.push("Kroger prices aren't turned on in Cartwise yet. You can use codes from your own Kroger developer app below.");
+          setOwn(true);
+          break;
+        }
         const at = new Date().toISOString();
         update((d) => {
           const s = d.stores.find((x) => x.id === r.storeId);
@@ -79,7 +98,12 @@ export function LivePrices() {
           if (r.loc) s.krogerLoc = r.loc;
           s.live = r.prices; s.liveAt = at;
         });
-        done.push(r.loc ? `${st.name}: ${r.matched} of ${r.tried} items priced` : `${st.name}: Kroger has no store listed at that spot`);
+        const miss = r.missing.slice(0, 6).map((iid) => IT[iid]?.n.toLowerCase()).filter(Boolean);
+        done.push(
+          r.loc
+            ? `${st.name}: ${r.matched} of ${r.tried} items priced${miss.length ? ` (not found: ${miss.join(', ')}${r.missing.length > 6 ? '…' : ''})` : ''}`
+            : `${st.name}: Kroger has no store listed at that spot`,
+        );
       }
       setMsg({ text: done.join('\n') });
     } catch (e) {
@@ -96,26 +120,37 @@ export function LivePrices() {
   return (
     <Card>
       <Text style={{ fontWeight: '700' }}>Real prices for {names}</Text>
-      {!keys ? (
+      <Note style={{ marginTop: 4 }}>
+        {latest
+          ? `${priced} prices from Kroger, last updated ${new Date(latest).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}. Sale prices are used when there is one.`
+          : `Read today's Kroger prices for the ${ITEMS.length} items Cartwise plans with.`}
+      </Note>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+        <Btn small label={busy ? 'Updating…' : 'Update prices'} disabled={!!busy} onPress={() => run(keys)} />
+        {keys ? (
+          <>
+            <Btn small kind="ghost" label={show ? 'Hide codes' : 'Show codes'} disabled={!!busy} onPress={() => setShow(!show)} />
+            <Btn small kind="ghost" label="Remove codes" disabled={!!busy} onPress={remove} />
+          </>
+        ) : (
+          !own && <Btn small kind="ghost" label="Use my own codes" disabled={!!busy} onPress={() => setOwn(true)} />
+        )}
+      </View>
+      {keys && show && (
+        <View style={{ marginTop: 10, backgroundColor: C.bg, borderRadius: 10, padding: 10 }}>
+          <Note>Press and hold a code to copy it.</Note>
+          <Text selectable style={{ marginTop: 6, fontSize: 13 }}>Client ID: {keys.id}</Text>
+          <Text selectable style={{ marginTop: 4, fontSize: 13 }}>Client secret: {keys.secret}</Text>
+        </View>
+      )}
+      {!keys && own && (
         <>
-          <Note style={{ marginTop: 4 }}>
+          <Note style={{ marginTop: 10 }}>
             Paste the client ID and client secret from your free Kroger developer app. They stay on this phone and are only used to read prices.
           </Note>
           <TextInput value={id} onChangeText={setId} placeholder="Client ID" placeholderTextColor={C.mute} autoCapitalize="none" autoCorrect={false} style={input} />
           <TextInput value={secret} onChangeText={setSecret} placeholder="Client secret" placeholderTextColor={C.mute} autoCapitalize="none" autoCorrect={false} secureTextEntry style={input} />
           <Btn small label="Save and get prices" onPress={save} style={{ alignSelf: 'flex-start', marginTop: 10 }} />
-        </>
-      ) : (
-        <>
-          <Note style={{ marginTop: 4 }}>
-            {latest
-              ? `${priced} prices from Kroger, last updated ${new Date(latest).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}. Sale prices are used when there is one.`
-              : `Ready to read today's prices for the ${ITEMS.length} items Cartwise plans with.`}
-          </Note>
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-            <Btn small label={busy ? 'Updating…' : 'Update prices'} disabled={!!busy} onPress={() => run(keys)} />
-            <Btn small kind="ghost" label="Remove codes" disabled={!!busy} onPress={remove} />
-          </View>
         </>
       )}
       {busy && <Note style={{ marginTop: 8 }}>{busy}</Note>}

@@ -39,6 +39,7 @@ export type Settings = {
   costco: boolean;
   leftNights?: number; // dinners a week that are the night before's leftovers (0-3)
   lunchLeft?: boolean; // lunch is last night's dinner, packed
+  share?: boolean; // send prices you scan or type to the shared list (on unless turned off)
 };
 
 export type AppState = {
@@ -66,7 +67,15 @@ export type AppState = {
   clipLog: Record<string, { at: string; clipped: number }>; // by chain key (unused since auto-clip was dropped)
   clipIntroSeen: boolean;
   aisles?: Record<string, string[]>; // store id -> aisle order you walk, set in shopping mode
+  shared?: Record<string, Record<string, SharedPrice>>; // store id -> item -> price other shoppers saw there
+  sharedAt?: string; // ISO time shared prices were last fetched
+  mine?: Record<string, 1>; // stores you call yours; the plan adds others only when they save real money
 };
+
+// A price other Cartwise shoppers reported (receipts and shelf prices), once at least two agree.
+// pu is the price for one of the item's units; scope says if it was seen at this exact store
+// or at the same chain nearby.
+export type SharedPrice = { pu: number; n: number; at: string; scope: 'store' | 'area' };
 
 // A finished week, saved when the shopper starts the next one.
 export type Week = {

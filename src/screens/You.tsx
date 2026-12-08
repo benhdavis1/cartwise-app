@@ -1,11 +1,11 @@
 import React from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Alert, Switch, Text, View } from 'react-native';
 import { DIETS, SLOTS } from '../data/catalog';
 import { useApp } from '../lib/state';
 import { repeatWeek, suggestedStaples } from '../lib/weeks';
 import { IT } from '../data/catalog';
 import { Btn, Card, Chip, H2, Note, Seg, Stepper } from '../components/ui';
-import { money, money0 } from '../components/theme';
+import { C, money, money0 } from '../components/theme';
 import { BudgetPicker, Screen } from './parts';
 import { DislikesPick, Fold, FavoritesPick, LocationEdit, ReminderPick, StaplesPick, StoresPick } from './Setup';
 import { reminderLabel } from '../lib/reminder';
@@ -114,6 +114,15 @@ export function You() {
       <Fold title="Price book" sub={priceBookSub(priceBook(state).length)}>
         <PriceBookView />
       </Fold>
+      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontWeight: '700' }}>Share prices with other shoppers</Text>
+          <Note style={{ marginTop: 2 }}>
+            Prices you scan or type go to one shared list for each store, with no name or account, and you get theirs back. A price counts once two shoppers agree.
+          </Note>
+        </View>
+        <Switch value={st.share !== false} onValueChange={(v) => update((d) => { d.settings.share = v; })} trackColor={{ true: C.g }} accessibilityLabel="Share prices with other shoppers" />
+      </Card>
 
       <H2>Back up</H2>
       <Fold title="Back up and restore" sub="Keep a copy of your setup, prices and history">
@@ -122,7 +131,7 @@ export function You() {
 
       <H2>About</H2>
       <Note style={{ fontSize: 13 }}>
-        Cartwise test build. Reference prices were read on marianos.com on Dec 4, 2026. Other stores use checked prices where Cartwise has them, your own prices, or an estimate from the chain's price level. Your household, stores, meals and reminder are saved on this phone only.
+        Cartwise test build. Reference prices were read on marianos.com on Dec 4, 2026. Other stores use checked prices where Cartwise has them, your own prices, or an estimate from the chain's price level. Your household, stores, meals and reminder are saved on this phone only. Shared prices (if on) send only a store, its item prices and a random ID made by the app.
       </Note>
       <Btn
         kind="ghost"
