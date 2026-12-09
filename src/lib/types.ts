@@ -63,6 +63,7 @@ export type AppState = {
   extras: Extra[]; // your own items, beyond the groceries Cartwise plans with
   reminder: Reminder; // weekly "plan this week's list" reminder
   weekStart?: string; // ISO time the current week was started
+  tour?: 1; // the shopper has seen Home's short how-it-works card
   lifetime?: { saved: Saved; weeks: number; since: string }; // running savings total, all closed weeks
   clipLog: Record<string, { at: string; clipped: number }>; // by chain key (unused since auto-clip was dropped)
   clipIntroSeen: boolean;

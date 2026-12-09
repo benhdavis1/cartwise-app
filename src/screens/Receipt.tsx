@@ -15,7 +15,7 @@ type Row = { l: ReceiptLine; iid: string | null; price: string };
 const field = { backgroundColor: C.bg, borderRadius: 10, paddingHorizontal: 10, height: 40, fontSize: 15, color: C.ink };
 const num = (s: string) => parseFloat(s.replace(/[^0-9.]/g, ''));
 
-export function ScanReceiptButton({ label = 'Scan a receipt', small = true, kind = 'ghost' as const }) {
+export function ScanReceiptButton({ label = 'Scan a receipt', small = true, kind = 'ghost' }: { label?: string; small?: boolean; kind?: 'primary' | 'ghost' | 'lime' }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -89,7 +89,7 @@ export function ReceiptScan({ onClose }: { onClose: () => void }) {
         {done ? (
           <Card>
             <Text style={{ fontWeight: '800', fontSize: 17, color: C.g }}>{done}</Text>
-            <Note style={{ marginTop: 6 }}>Cartwise plans with these prices at this store from now on. They're in your Price book under You.</Note>
+            <Note style={{ marginTop: 6 }}>Cartwise plans with these prices at this store from now on. They're in your Price book under More, Prices.</Note>
             <Btn label="Done" onPress={onClose} style={{ marginTop: 12 }} />
           </Card>
         ) : !rows ? (

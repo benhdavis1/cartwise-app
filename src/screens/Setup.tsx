@@ -1,4 +1,4 @@
-// Pieces of the household setup, shared by first-time setup and the You tab, so everything a
+// Pieces of the household setup, shared by first-time setup and the More tab, so everything a
 // shopper sets up on day one can be changed later in the same way.
 import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -18,7 +18,7 @@ const Label = ({ children }: { children: React.ReactNode }) => (
   <Text style={{ color: C.mute, fontWeight: '700', fontSize: 12, marginTop: 12, marginBottom: 6 }}>{children}</Text>
 );
 
-// A section that opens and closes, so the You tab stays short.
+// A section that opens and closes, so the More pages stay short.
 export function Fold({ title, sub, children, start = false }: { title: string; sub?: string; children: React.ReactNode; start?: boolean }) {
   const [open, setOpen] = useState(start);
   return (

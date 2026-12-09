@@ -33,7 +33,7 @@ export function SaleDinners() {
     return (
       <Card>
         <Text style={{ fontWeight: '700' }}>Dinners from this week's sales</Text>
-        <Note style={{ marginTop: 4 }}>Turn on Dinner under You to get dinner ideas built around sales.</Note>
+        <Note style={{ marginTop: 4 }}>Turn on Dinner under More, Food and meals, to get dinner ideas built around sales.</Note>
       </Card>
     );
   if (!ideas.length) return null;

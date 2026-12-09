@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 import { chainByKey } from '../data/chains';
 import { clipTargetFor } from '../lib/clip';
-import { EXTRA_STORE, minutesFromHome, miles, myStores } from '../lib/planner';
+import { EXTRA_STORE, miles, myStores } from '../lib/planner';
 import { useNav } from '../lib/nav';
 import { useApp } from '../lib/state';
 import { Btn, Card, H2, Note } from '../components/ui';
@@ -49,8 +49,6 @@ export function Stores() {
         )}
       </Card>
 
-      {!changing && <LivePrices />}
-
       {hasClub && (
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <View style={{ flex: 1 }}>
@@ -63,8 +61,8 @@ export function Stores() {
 
       <H2>Stores near you</H2>
       <Note style={{ marginBottom: 10 }}>
-        Star the stores you usually shop at: Cartwise plans with them first and adds another only when it saves at least ${EXTRA_STORE} a week.
-        {mine.guessed && mine.ids.size ? ' The stars now are a guess from your receipts and trips.' : ''} Turn off any store you won't shop at.
+        ★ marks the stores you usually shop at. Cartwise plans with those and only adds another if it saves ${EXTRA_STORE} or more a week.
+        {mine.guessed && mine.ids.size ? ' Your stars are a guess for now: tap to fix them.' : ''} Switch off any store you won't use.
       </Note>
       <Card style={{ paddingVertical: 6 }}>
         {state.stores.map((s, i) => {
@@ -74,16 +72,17 @@ export function Stores() {
           const mi = state.place ? miles(state.place, s) : null;
           const liveCount = Object.keys(s.live ?? {}).length;
           const checkedCount = liveCount || (s.checked ? Object.keys(s.checked).length : s.reference || s.chain === 'marianos' ? 42 : 0);
-          const typed = Object.keys(state.userPrices[s.id] ?? {}).length;
-          const sharedN = Object.keys(state.shared?.[s.id] ?? {}).length;
           const star = mine.ids.has(s.id);
+          // Distinct items with a real price, wherever it came from.
+          const real = Math.max(
+            checkedCount,
+            new Set([...Object.keys(s.live ?? {}), ...Object.keys(s.checked ?? {}), ...Object.keys(state.userPrices[s.id] ?? {}), ...Object.keys(state.shared?.[s.id] ?? {})]).size,
+          );
           const bits = [
-            mi != null ? `${mi.toFixed(1)} mi, about ${minutesFromHome(s, state.place)} min` : null,
-            ch.key === 'other' ? 'Unknown chain, average prices assumed' : `${priceLevel(ch.idx)}${ch.cb ? '' : ' (rough guess)'}`,
-            checkedCount ? `${checkedCount} prices ${liveCount ? 'from Kroger' : 'checked'}` : null,
-            typed ? `${typed} typed by you` : null,
-            sharedN ? `${sharedN} from other shoppers` : null,
             inPlan.has(s.id) ? 'In your plan' : null,
+            mi != null ? `${mi.toFixed(1)} mi` : null,
+            ch.key === 'other' ? 'Average prices' : priceLevel(ch.idx),
+            real ? `${real} real prices` : 'Prices estimated',
           ].filter(Boolean);
           const clip = clipTargetFor(s.chain);
           return (
@@ -102,7 +101,7 @@ export function Stores() {
               />
               {clip && (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginLeft: 46, marginBottom: 10 }}>
-                  <Note style={{ flex: 1 }}>Digital coupons can be clipped in the app.</Note>
+                  <Note style={{ flex: 1 }}>Has digital coupons</Note>
                   <Btn small kind="ghost" label="Coupons" onPress={() => openClip(s.id)} />
                 </View>
               )}
@@ -110,7 +109,13 @@ export function Stores() {
           );
         })}
       </Card>
-      <Note>Prices marked as a survey level come from Consumers' Checkbook's Chicago-area grocery survey; others are rough guesses. Kroger-family stores can use live prices from Kroger (see Real prices above).</Note>
+      {!changing && (
+        <>
+          <H2>Real prices</H2>
+          <LivePrices />
+        </>
+      )}
+      <Note>Price levels come from Consumers' Checkbook's Chicago-area grocery survey where there is one, and are rough guesses otherwise.</Note>
     </Screen>
   );
 }

@@ -29,6 +29,7 @@ export function LivePrices() {
   const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null);
   const [own, setOwn] = useState(false); // showing the boxes for your own codes
   const [show, setShow] = useState(false); // showing saved codes, to copy them
+  const [adv, setAdv] = useState(false); // the code buttons, hidden until asked for
 
   useEffect(() => {
     AsyncStorage.getItem(KEYS)
@@ -46,7 +47,7 @@ export function LivePrices() {
   if (!kStores.length)
     return (
       <Card>
-        <Text style={{ fontWeight: '700' }}>Real prices</Text>
+        <Text style={{ fontWeight: '700' }}>Live prices</Text>
         <Note style={{ marginTop: 4 }}>
           Live prices work for Kroger-family stores (Kroger, Mariano's, Ralphs, Fred Meyer, King Soopers and more). None are turned on near you, so prices here are estimates.
         </Note>
@@ -120,7 +121,7 @@ export function LivePrices() {
 
   return (
     <Card>
-      <Text style={{ fontWeight: '700' }}>Real prices for {names}</Text>
+      <Text style={{ fontWeight: '700' }}>Live prices for {names}</Text>
       <Note style={{ marginTop: 4 }}>
         {latest
           ? `${priced} prices from Kroger, last updated ${new Date(latest).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}. Sale prices are used when there is one.`
@@ -128,15 +129,21 @@ export function LivePrices() {
       </Note>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
         <Btn small label={busy ? 'Updating…' : 'Update prices'} disabled={!!busy} onPress={() => run(keys)} />
-        {keys ? (
-          <>
-            <Btn small kind="ghost" label={show ? 'Hide codes' : 'Show codes'} disabled={!!busy} onPress={() => setShow(!show)} />
-            <Btn small kind="ghost" label="Remove codes" disabled={!!busy} onPress={remove} />
-          </>
-        ) : (
-          !own && <Btn small kind="ghost" label="Use my own codes" disabled={!!busy} onPress={() => setOwn(true)} />
-        )}
+        {!adv && !own && <Btn small kind="ghost" label="Advanced" disabled={!!busy} onPress={() => setAdv(true)} />}
       </View>
+      {adv && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+          {keys ? (
+            <>
+              <Btn small kind="ghost" label={show ? 'Hide codes' : 'Show codes'} disabled={!!busy} onPress={() => setShow(!show)} />
+              <Btn small kind="ghost" label="Remove codes" disabled={!!busy} onPress={remove} />
+            </>
+          ) : (
+            !own && <Btn small kind="ghost" label="Use my own Kroger codes" disabled={!!busy} onPress={() => setOwn(true)} />
+          )}
+          <Btn small kind="ghost" label="Hide" onPress={() => { setAdv(false); setShow(false); }} />
+        </View>
+      )}
       {keys && show && (
         <View style={{ marginTop: 10, backgroundColor: C.bg, borderRadius: 10, padding: 10 }}>
           <Note>Press and hold a code to copy it.</Note>

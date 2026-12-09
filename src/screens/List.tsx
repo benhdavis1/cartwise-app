@@ -1,30 +1,27 @@
 import React, { useState } from 'react';
 import { Alert, Modal, Pressable, Share, Text, TextInput, View } from 'react-native';
-import { IT, ITEMS } from '../data/catalog';
+import { IT } from '../data/catalog';
 import { closeWeek } from '../lib/weeks';
 import type { Line } from '../lib/planner';
 import { useApp } from '../lib/state';
 import { Btn, Card, H2, Note, Tag } from '../components/ui';
 import { C, money } from '../components/theme';
 import { Screen, StoreLine, storeById } from './parts';
-import { PantryEdit } from './Pantry';
 import { Fold } from './Setup';
 import { TripForm } from './Spending';
 import { ScanReceiptButton } from './Receipt';
 import { ShopMode } from './Shop';
 import { ratePrice, ratingText, recordPrice } from '../lib/prices';
-import { packsLabel } from '../lib/pantry';
 import { extrasCost } from '../lib/extras';
 import { listText } from '../lib/shareList';
 import { ExtrasEdit } from './Extras';
-
-import { AISLES, aisleOrder } from '../lib/aisles';
+import { aisleOrder } from '../lib/aisles';
 
 export function ListScreen() {
   const { state, result, update } = useApp();
   const [open, setOpen] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
-  const [addingStaple, setAddingStaple] = useState(false);
+  const [logging, setLogging] = useState(false);
   const [shopping, setShopping] = useState(false);
 
   if (!result || !result.ok)
@@ -121,9 +118,6 @@ export function ListScreen() {
     );
   };
 
-  const avoided = Object.keys(state.avoid);
-  const staples = Object.keys(state.staples ?? {}).filter((iid) => IT[iid]);
-  const pantryIds = Object.keys(state.pantry ?? {}).filter((iid) => IT[iid]);
 
   return (
     <Screen sub="Shopping list">
@@ -161,76 +155,31 @@ export function ListScreen() {
         );
       })}
 
-      <H2>Your own items</H2>
+      <H2>Add something else</H2>
       <Card style={{ paddingBottom: 14 }}>
         <ExtrasEdit />
       </Card>
 
-      <H2>At home</H2>
-      <Fold title="Pantry" sub={pantryIds.length ? pantryIds.map((iid) => `${IT[iid].n} (${packsLabel(iid, state.pantry[iid])})`).join(', ') : "Nothing yet. Add what's at home and the list gets shorter."}>
-        <PantryEdit />
-      </Fold>
-
-      <H2>Staples</H2>
-      <Card>
-        <Note>Things you buy every week, whatever the meals. They're added to the list and priced like everything else.</Note>
-        {staples.length > 0 && (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
-            {staples.map((iid) => (
-              <Btn key={iid} small kind="ghost" label={`${state.staples[iid] > 1 ? state.staples[iid] + ' × ' : ''}${IT[iid]?.n ?? iid}  ✕`} onPress={() => update((d) => { delete d.staples[iid]; })} />
-            ))}
-          </View>
-        )}
-        <Btn small label={addingStaple ? 'Done adding' : 'Add staples'} kind={addingStaple ? 'ghost' : 'primary'} onPress={() => setAddingStaple(!addingStaple)} style={{ alignSelf: 'flex-start', marginTop: 10 }} />
-        {addingStaple && AISLES.map((cat) => {
-          const opts = ITEMS.filter((it) => it.c === cat && !state.staples[it.id] && !state.avoid[it.id]);
-          if (!opts.length) return null;
-          return (
-            <View key={cat} style={{ marginTop: 10 }}>
-              <Text style={{ color: C.mute, fontWeight: '700', fontSize: 12 }}>{cat.toUpperCase()}</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
-                {opts.map((it) => (
-                  <Btn key={it.id} small kind="ghost" label={`+ ${it.n}`} onPress={() => update((d) => { d.staples[it.id] = 1; })} />
-                ))}
-              </View>
-            </View>
-          );
-        })}
-        {staples.length > 0 && <Note style={{ marginTop: 8 }}>Tap a staple to remove it.</Note>}
-      </Card>
-
       {have.length > 0 && (
-        <>
-          <H2>Already at home</H2>
-          <Card style={{ paddingVertical: 4 }}>{have.map(row)}</Card>
-        </>
+        <Fold title="Already at home" sub={`${have.length} thing${have.length === 1 ? '' : 's'} the meals use that you have. Tap Edit to change.`}>
+          {have.map(row)}
+        </Fold>
       )}
+      <Note style={{ marginBottom: 4 }}>To change what's on the list every week, food at home or foods you skip, go to More, Food and meals.</Note>
 
-      {avoided.length > 0 && (
-        <>
-          <H2>Never use</H2>
-          <Card>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {avoided.map((iid) => (
-                <Btn key={iid} small kind="ghost" label={`${IT[iid]?.n ?? iid}  ✕`} onPress={() => update((d) => { delete d.avoid[iid]; })} />
-              ))}
-            </View>
-            <Note style={{ marginTop: 8 }}>Tap one to allow it again.</Note>
-          </Card>
-        </>
-      )}
       <H2>Done shopping?</H2>
       <Card>
-        <Text style={{ fontWeight: '700', marginBottom: 8 }}>Log what you paid</Text>
-        <TripForm />
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
-          <Note style={{ flex: 1 }}>Or scan the receipt to save each price too.</Note>
-          <ScanReceiptButton />
+        <Note>Scan the receipt to log what you paid and save each price, or just type the total.</Note>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+          <ScanReceiptButton label="Scan receipt" kind="primary" />
+          <Btn small kind="ghost" label={logging ? 'Cancel' : 'Type the total'} onPress={() => setLogging(!logging)} />
         </View>
-        <Note style={{ marginTop: 6, marginBottom: 12 }}>Your trips show on Home against the budget.</Note>
-        <Note>Start next week to save this one, clear the check marks, keep your every-week items, move leftovers into your pantry and plan new meals with today's prices. Past weeks are under You.</Note>
+        {logging && <View style={{ marginTop: 12 }}><TripForm onSaved={() => setLogging(false)} /></View>}
+        <View style={{ height: 1, backgroundColor: C.line, marginVertical: 14 }} />
+        <Text style={{ fontWeight: '700' }}>Ready for next week?</Text>
+        <Note style={{ marginTop: 4 }}>Saves this week, clears the check marks and plans new meals with today's prices.</Note>
         <Btn small label="Start next week" style={{ alignSelf: 'flex-start', marginTop: 10 }} onPress={() =>
-          Alert.alert('Start next week?', `This week (${money(result.total)}) is saved under You, and the list starts fresh.`, [
+          Alert.alert('Start next week?', `This week (${money(result.total)}) is saved under More, Past weeks, and the list starts fresh.`, [
             { text: 'Cancel', style: 'cancel' },
             { text: 'Start next week', onPress: () => update((d) => { closeWeek(d, result); }) },
           ])

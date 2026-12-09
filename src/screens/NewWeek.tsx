@@ -38,7 +38,7 @@ export function NewWeekCard() {
         {hasLast && <Btn small kind="ghost" label="Same meals as last week" onPress={() => done('same')} />}
         <Btn small kind="ghost" label="Not now" onPress={() => { clearNewWeek(); setHidden(true); }} />
       </View>
-      {!state.reminder?.on && <Note style={{ marginTop: 10, color: '#2e4a33' }}>Want a reminder on your planning day? Set one under You.</Note>}
+      {!state.reminder?.on && <Note style={{ marginTop: 10, color: '#2e4a33' }}>Want a reminder on your planning day? Set one under More, Weekly reminder.</Note>}
       {state.reminder?.on && <Note style={{ marginTop: 10, color: '#2e4a33' }}>Reminder: {reminderLabel(state.reminder)}.</Note>}
     </View>
   );

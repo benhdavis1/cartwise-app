@@ -8,6 +8,7 @@ import { Switch } from 'react-native';
 import { C } from '../components/theme';
 import { SaleDinners } from './SaleDinners';
 import { UseItUpCard } from './Pantry';
+import { Fold } from './Setup';
 import { Screen } from './parts';
 import { dayDate, planDay } from '../lib/today';
 
@@ -31,24 +32,9 @@ export function Meals() {
 
   return (
     <Screen sub="Meals">
-      <Note style={{ fontSize: 13, marginBottom: 4 }}>
-        Cartwise picks meals that fit your budget and repeats a few so ingredients get used up. Tap a meal to see how to make it, swap it, or mark it as eating out so the list skips it.
+      <Note style={{ fontSize: 14, marginBottom: 4 }}>
+        Tap a meal to see how to make it, swap it for another, or mark it as eating out.
       </Note>
-      <View style={{ marginTop: 10 }}>
-        <UseItUpCard />
-        <SaleDinners />
-      </View>
-      <Card>
-        <Text style={{ fontWeight: '800', fontSize: 16 }}>Less cooking</Text>
-        <Note style={{ marginTop: 2, marginBottom: 10 }}>Cook once, eat twice. Leftovers nights repeat the night before's dinner, cooked double, so the list stays about the same and you cook less.</Note>
-        <Seg options={[[0, 'No leftovers'], [1, '1 night'], [2, '2 nights'], [3, '3 nights']]} value={state.settings.leftNights ?? 0} onChange={(v) => update((x) => { x.settings.leftNights = v; })} />
-        {!!state.settings.meals.l && !!state.settings.meals.d && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}>
-            <Text style={{ flex: 1, fontWeight: '600' }}>Lunch is last night's dinner</Text>
-            <Switch value={!!state.settings.lunchLeft} onValueChange={(v) => update((x) => { x.settings.lunchLeft = v; })} trackColor={{ true: C.g }} />
-          </View>
-        )}
-      </Card>
       {lockCount > 0 && (
         <Btn kind="ghost" small label={`Clear my ${lockCount} picks`} onPress={() => update((d) => { d.locks = {}; })} style={{ alignSelf: 'flex-start', marginTop: 8 }} />
       )}
@@ -108,6 +94,22 @@ export function Meals() {
           </Card>
         </View>
       ))}
+      <H2>Cook less, save more</H2>
+      <Fold
+        title="Leftovers nights"
+        sub={(state.settings.leftNights ?? 0) ? `${state.settings.leftNights} night${state.settings.leftNights === 1 ? '' : 's'} a week of last night's dinner` : 'Off. Cook once, eat twice.'}
+      >
+        <Note style={{ marginBottom: 10 }}>Leftovers nights repeat the night before's dinner, cooked double, so the list stays about the same and you cook less.</Note>
+        <Seg options={[[0, 'None'], [1, '1 night'], [2, '2 nights'], [3, '3 nights']]} value={state.settings.leftNights ?? 0} onChange={(v) => update((x) => { x.settings.leftNights = v; })} />
+        {!!state.settings.meals.l && !!state.settings.meals.d && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}>
+            <Text style={{ flex: 1, fontWeight: '600' }}>Lunch is last night's dinner</Text>
+            <Switch value={!!state.settings.lunchLeft} onValueChange={(v) => update((x) => { x.settings.lunchLeft = v; })} trackColor={{ true: C.g }} />
+          </View>
+        )}
+      </Fold>
+      <UseItUpCard />
+      <SaleDinners />
     </Screen>
   );
 }

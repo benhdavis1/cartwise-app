@@ -64,7 +64,7 @@ export function Ring({ spent, budget, size = 150 }: { spent: number; budget: num
           transform={`rotate(-90 ${size / 2} ${size / 2})`}
         />
       </Svg>
-      <Text style={{ color: '#fff', fontSize: 30, fontWeight: '800', letterSpacing: -1 }}>{money0(spent)}</Text>
+      <Text style={{ color: '#fff', fontSize: size >= 140 ? 30 : 25, fontWeight: '800', letterSpacing: -1 }}>{money0(spent)}</Text>
       <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 12 }}>of {money0(budget)}</Text>
     </View>
   );

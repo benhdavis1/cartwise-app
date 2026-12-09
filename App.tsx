@@ -4,7 +4,7 @@ import { ActivityIndicator, Modal, Pressable, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C } from './src/components/theme';
 import { onReminderTap, scheduleWeekly } from './src/lib/device';
-import { NavProvider, type Tab } from './src/lib/nav';
+import { NavProvider, type MorePage, type Tab } from './src/lib/nav';
 import { StateProvider, useApp } from './src/lib/state';
 import { ClipScreen } from './src/screens/ClipScreen';
 import { Home } from './src/screens/Home';
@@ -13,14 +13,14 @@ import { Meals } from './src/screens/Meals';
 import { Onboarding } from './src/screens/Onboarding';
 import { SharedSync } from './src/screens/SharedSync';
 import { Stores } from './src/screens/Stores';
-import { You } from './src/screens/You';
+import { More } from './src/screens/More';
 
 const TABS: [Tab, string, string][] = [
   ['home', 'Home', '◉'],
   ['meals', 'Meals', '◐'],
   ['list', 'List', '☰'],
   ['stores', 'Stores', '⌂'],
-  ['you', 'You', '●'],
+  ['you', 'More', '⋯'],
 ];
 
 function Shell() {
@@ -28,11 +28,19 @@ function Shell() {
   const ins = useSafeAreaInsets();
   const [tab, setTab] = useState<Tab>('home');
   const [clipFor, setClipFor] = useState<string | null>(null);
+  const [page, setPage] = useState<MorePage | null>(null);
   const [newWeekAsked, setNewWeekAsked] = useState(false);
-  const nav = useMemo(() => ({ tab, go: setTab, openClip: setClipFor, newWeekAsked, clearNewWeek: () => setNewWeekAsked(false) }), [tab, newWeekAsked]);
+  const nav = useMemo(
+    () => ({
+      tab, go: (t: Tab) => { setPage(null); setTab(t); }, openClip: setClipFor,
+      page, openMore: (p: MorePage | null) => { setPage(p); setTab('you'); },
+      newWeekAsked, clearNewWeek: () => setNewWeekAsked(false),
+    }),
+    [tab, page, newWeekAsked],
+  );
 
   // Tapping the weekly reminder opens Home with the one-tap new-week card.
-  useEffect(() => onReminderTap(() => { setClipFor(null); setTab('home'); setNewWeekAsked(true); }), []);
+  useEffect(() => onReminderTap(() => { setClipFor(null); setPage(null); setTab('home'); setNewWeekAsked(true); }), []);
   // Keep the phone's weekly reminder in step with the saved setting (e.g. after reinstalling).
   useEffect(() => {
     if (ready && state.onboarded && state.reminder?.on) scheduleWeekly(state.reminder).catch(() => {});
@@ -47,7 +55,7 @@ function Shell() {
     );
   if (!state.onboarded) return <Onboarding />;
 
-  const Body = { home: Home, meals: Meals, list: ListScreen, stores: Stores, you: You }[tab];
+  const Body = { home: Home, meals: Meals, list: ListScreen, stores: Stores, you: More }[tab];
   return (
     <NavProvider value={nav}>
       <View style={{ flex: 1, backgroundColor: C.bg }}>
@@ -63,7 +71,7 @@ function Shell() {
           {TABS.map(([k, label, icon]) => {
             const on = k === tab;
             return (
-              <Pressable key={k} onPress={() => setTab(k)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={{ flex: 1, alignItems: 'center', paddingVertical: 4 }}>
+              <Pressable key={k} onPress={() => nav.go(k)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={{ flex: 1, alignItems: 'center', paddingVertical: 4 }}>
                 <View style={{ backgroundColor: on ? C.gl : 'transparent', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 2 }}>
                   <Text style={{ fontSize: 17, color: on ? C.g : C.mute }}>{icon}</Text>
                 </View>
